@@ -367,6 +367,7 @@ jobs:
 
       - name: 同步发布 Gitee Release（如已配置 GITEE_TOKEN）
         if: steps.meta.outputs.publish == 'true'
+        continue-on-error: true
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GITEE_REPO: yentown/CarDeck
@@ -389,7 +390,7 @@ jobs:
               | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); print(d.get("id",""))')
           fi
           test -n "$REL_ID" || { echo "::error::创建/获取 Gitee Release 失败: $RESP"; exit 1; }
-          curl -sS -f -X POST "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/${REL_ID}/attach_files" \
+          curl -sS -f --max-time 180 -X POST "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/${REL_ID}/attach_files" \
             -F "access_token=${GITEE_TOKEN}" \
             -F "file=@${NAME}" >/dev/null
           echo "已同步附件 ${NAME} 到 Gitee Release ${TAG}"

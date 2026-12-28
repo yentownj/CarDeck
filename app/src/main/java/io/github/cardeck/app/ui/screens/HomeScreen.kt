@@ -421,22 +421,11 @@ fun HomeScreen(
                 onRefreshSetup = onRefreshSetup,
                 connected = connected || negotiating,
             )
-            if (!startup.bluetoothEnabled) {
+            for ((label, action) in startup.radioSettingsEntries()) {
                 CapsuleButton(
-                    "打开蓝牙设置",
+                    stringResource(label),
                     onClick = {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-                            .recoverCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    filled = false,
-                )
-            }
-            if (!startup.wifiEnabled) {
-                CapsuleButton(
-                    "打开 Wi-Fi 设置",
-                    onClick = {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                        runCatching { context.startActivity(Intent(action)) }
                             .recoverCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -447,6 +436,11 @@ fun HomeScreen(
 
         Spacer(Modifier.height(10.dp + LocalFloatingNavBarClearance.current))
     }
+}
+
+internal fun StartupReadiness.radioSettingsEntries(): List<Pair<Int, String>> = buildList {
+    if (!bluetoothEnabled) add(R.string.phone_open_bluetooth_settings to Settings.ACTION_BLUETOOTH_SETTINGS)
+    if (!wifiEnabled) add(R.string.phone_open_wifi_settings to Settings.ACTION_WIFI_SETTINGS)
 }
 
 @Composable

@@ -234,11 +234,28 @@ object UpdateCenter {
             }
             if (code !in 200..299) throw IllegalStateException("${src.name} 返回 HTTP $code")
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            return parseReleaseFrom(json, src.releasesBase)
+            val parsed = parseReleaseFrom(json, src.releasesBase) ?: return null
+            // Gitee API v5 returns "size": null for release attachments; fetch Content-Length via HEAD.
+            val size = if (parsed.apkSize > 0L || parsed.apkUrl == null) parsed.apkSize
+                else resolveContentLength(context, parsed.apkUrl)
+            return if (size == parsed.apkSize) parsed else parsed.copy(apkSize = size)
         } finally {
             conn.disconnect()
         }
     }
+
+    private fun resolveContentLength(context: Context, url: String): Long = runCatching {
+        val conn = io.github.cardeck.app.net.InternetRoute.open(context, url).apply {
+            requestMethod = "HEAD"
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "CarDeck/${BuildConfig.VERSION_NAME}")
+        }
+        try {
+            if (conn.responseCode in 200..299) conn.contentLengthLong.coerceAtLeast(0L) else 0L
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrDefault(0L)
 
     internal fun parseRelease(json: JSONObject): ReleaseInfo? =
         parseReleaseFrom(json, "https://github.com/$GITHUB_REPO/releases")

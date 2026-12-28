@@ -140,8 +140,6 @@ object CarUiSettings {
         private set
     var navigationMusicCard by mutableStateOf(true)
         private set
-    var carPlayMode by mutableStateOf(true)
-        private set
     var musicCardMode: MusicCardMode by mutableStateOf(MusicCardMode.INFO)
         private set
     /** 投屏模式下指定的包名；空 = 跟随当前/默认音乐 App。 */
@@ -165,7 +163,6 @@ object CarUiSettings {
         DesktopAlbum.load(context.applicationContext)
         ThemeWeather.init(context.applicationContext)
         navigationMusicCard = p.getBoolean("navigation_music_card", true)
-        carPlayMode = p.getBoolean("carplay_mode", true)
         defaultMap = MapApps.fromId(p.getString("default_map", MapProvider.AMAP.id))
         savedMap = defaultMap
         defaultMusicPackage = p.getString("default_music", "").orEmpty()
@@ -207,11 +204,6 @@ object CarUiSettings {
     fun updateNavigationMusicCard(enabled: Boolean) {
         navigationMusicCard = enabled
         prefs?.edit()?.putBoolean("navigation_music_card", enabled)?.apply()
-    }
-
-    fun updateCarPlayMode(enabled: Boolean) {
-        carPlayMode = enabled
-        prefs?.edit()?.putBoolean("carplay_mode", enabled)?.apply()
     }
 
     internal fun navigationMusicPosition(): MapButtonPosition? {

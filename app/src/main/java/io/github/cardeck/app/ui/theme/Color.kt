@@ -27,17 +27,17 @@ data class AppPalette(
 )
 
 val DarkAppPalette = AppPalette(
-    true, Color(0xFF05070C), Color(0xB3101826), Color(0xFF1E2A3A),
-    Color(0xFF00E5FF), Color(0xFF7C4DFF), Color(0xFF00FFA3), Color(0xFFFFB300),
-    Color(0xFFFF5252), Color(0xFFE8F1F8), Color(0xFF7C8DA0), Color(0xFF02040A),
-    Color(0xFF0B1220), Color(0xF2080D16), Color(0xB303060B),
+    true, Color(0xFF07090E), Color(0xE01C1E24), Color(0x1CFFFFFF),
+    Color(0xFF0A84FF), Color(0xFF5E5CE6), Color(0xFF30D158), Color(0xFFFF9F0A),
+    Color(0xFFFF453A), Color(0xFFF5F7FA), Color(0xFF98A2B3), Color.White,
+    Color(0xFF14161C), Color(0xF014161C), Color(0xB3000000),
 )
 
 val LightAppPalette = AppPalette(
-    false, Color(0xFFF3F4F7), Color.White, Color(0xFFDFE2E8),
-    Color(0xFF1265E8), Color(0xFF5B5CF6), Color(0xFF117854), Color(0xFF956000),
-    Color(0xFFC9343A), Color(0xFF1C1D22), Color(0xFF606571), Color.White,
-    Color(0xFFECEEF3), Color.White, Color(0x99000000),
+    false, Color(0xFFEFF2F6), Color.White, Color(0x1A0F172A),
+    Color(0xFF007AFF), Color(0xFF5856D6), Color(0xFF16A34A), Color(0xFFD97706),
+    Color(0xFFEF4444), Color(0xFF111827), Color(0xFF64748B), Color.White,
+    Color(0xFFE4E9F0), Color.White, Color(0x88000000),
 )
 
 val LocalAppPalette = staticCompositionLocalOf { DarkAppPalette }

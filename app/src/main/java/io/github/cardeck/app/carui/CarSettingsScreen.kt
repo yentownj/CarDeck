@@ -273,43 +273,6 @@ private fun DefaultMusicPicker(installed: List<MusicApps.Entry>) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppearanceSettings() {
-    SettingsGroup("界面模式") {
-        SettingSwitch(
-            title = "仿 CarPlay 模式",
-            subtitle = "左侧窄 Dock + 分屏仪表盘 / 4×2 九宫格（关闭即可切回原版主题）",
-            checked = CarUiSettings.carPlayMode,
-            onCheckedChange = CarUiSettings::updateCarPlayMode,
-        )
-    }
-    SettingsGroup(carString(R.string.car_desktop_style)) {
-        val current = CarUiSettings.nextDesktop
-        Text(carString(R.string.theme_reconnect), color = CarMuted, fontSize = 14.sp)
-        FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val shelf by ThemeLibrary.shelf.collectAsState()
-            shelf.installed.values.forEach { installed ->
-                val pack = installed.pack
-                val label = when {
-                    pack.id == pack.style.id -> carString(pack.style.label)
-                    pack.id == "classic_split" && installed.source == ThemeSource.BUNDLED -> carString(R.string.theme_classic_split)
-                    else -> pack.name
-                }
-                AppearanceButton(label, Icons.Rounded.Palette,
-                    current.matches(pack), Modifier.widthIn(min = 124.dp).weight(1f)) {
-                    CarUiSettings.applyTheme(installed)
-                }
-            }
-        }
-        if (!current.fixed) {
-            Spacer(Modifier.height(8.dp))
-            SettingSwitch(
-                title = carString(R.string.car_nav_music_card),
-                subtitle = carString(R.string.car_nav_music_card_hint),
-                checked = CarUiSettings.navigationMusicCard,
-                onCheckedChange = CarUiSettings::updateNavigationMusicCard,
-            )
-        }
-    }
     SettingsGroup(carString(R.string.car_theme)) {
         Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AppearanceButton(carString(R.string.car_light), Icons.Rounded.LightMode, CarUiSettings.themeMode == CarThemeMode.LIGHT,
@@ -324,11 +287,6 @@ private fun AppearanceSettings() {
             carString(R.string.car_theme_hint),
             color = CarMuted, fontSize = 12.sp,
         )
-    }
-    SettingsGroup(carString(R.string.car_wallpaper)) {
-        if (LocalDesktopPack.current?.wallpaper != null || CarUiCaster.activeDesktop.photo != null)
-            Text(carString(R.string.theme_wallpaper_active), color = CarMuted, fontSize = 13.sp)
-        else WallpaperPicker()
     }
 }
 

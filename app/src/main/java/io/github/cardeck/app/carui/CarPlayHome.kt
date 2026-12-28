@@ -444,10 +444,6 @@ internal fun CarPlayHomeContent(
                     },
                     onOpenMedia = ::openFullscreenApp,
                     onSettings = { view = CarPlayView.SETTINGS },
-                    onSwitchClassic = {
-                        CarUiSettings.updateCarPlayMode(false)
-                        Toast.makeText(context, "已切回原版 HyperCar 界面", Toast.LENGTH_SHORT).show()
-                    },
                     onAbout = { view = CarPlayView.ABOUT },
                     onReturnCar = {
                         val ok = RustCoreBridge.nativeRequestHostUi()
@@ -940,7 +936,6 @@ private fun CarPlayAppGrid(
     onSelectMap: (MapProvider) -> Unit,
     onOpenMedia: (MusicApps.Entry) -> Unit,
     onSettings: () -> Unit,
-    onSwitchClassic: () -> Unit,
     onAbout: () -> Unit,
     onReturnCar: () -> Unit,
     modifier: Modifier,
@@ -975,7 +970,6 @@ private fun CarPlayAppGrid(
             )
         }
         add(CarPlayGridItem("settings", "设置", null, Icons.Rounded.Settings, Color(0xFF64748B), Color(0xFF334155), onSettings))
-        add(CarPlayGridItem("classic", "切换原版UI", null, Icons.Rounded.SwapHoriz, Color(0xFF8B5CF6), Color(0xFF4F46E5), onSwitchClassic))
         add(CarPlayGridItem("about", "关于", null, Icons.Rounded.Info, Color(0xFF38BDF8), Color(0xFF2563EB), onAbout))
         add(CarPlayGridItem("car", "返回车机", null, Icons.Rounded.ExitToApp, Color(0xFF475569), Color(0xFF1E293B), onReturnCar))
     }

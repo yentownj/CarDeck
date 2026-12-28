@@ -366,7 +366,7 @@ jobs:
           gh release view "$TAG" --repo "$REPO" --json url --jq .url >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: 同步发布 Gitee Release（如已配置 GITEE_TOKEN）
-        if: steps.meta.outputs.publish == 'true' && secrets.GITEE_TOKEN != ''
+        if: steps.meta.outputs.publish == 'true'
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GITEE_REPO: yentown/CarDeck
@@ -375,6 +375,10 @@ jobs:
           NAME: ${{ steps.package.outputs.name }}
         run: |
           set -euo pipefail
+          if [ -z "${GITEE_TOKEN:-}" ]; then
+            echo "未配置 GITEE_TOKEN，跳过 Gitee Release 同步"
+            exit 0
+          fi
           RESP=$(curl -sS -X POST "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases" \
             -H "Content-Type: application/json" \
             -d "$(python3 -c 'import json,os; print(json.dumps({"access_token": os.environ["GITEE_TOKEN"], "tag_name": os.environ["TAG"], "name": "CarDeck " + os.environ["VERSION"], "body": open("notes.md", encoding="utf-8").read(), "target_commitish": "main"}))')")

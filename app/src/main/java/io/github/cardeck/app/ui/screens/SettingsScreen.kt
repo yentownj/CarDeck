@@ -160,15 +160,6 @@ fun MyCarTab(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (target != ProjectionTarget.Browser) AutoConnectSection(startup)
-                SettingsGroupCard(cardBg, borderCol) {
-                    SwitchRow(
-                        title = "外屏仪表",
-                        subtitle = "合盖显示外屏导航（Z Flip7 保持合盖可触控）",
-                        checked = coverHudEnabled,
-                        onCheckedChange = { SettingsStore.coverHudEnabled = it },
-                    )
-                }
                 HeadUnitSection(
                     target = target,
                     connected = linkConnected && target != ProjectionTarget.Yadea,

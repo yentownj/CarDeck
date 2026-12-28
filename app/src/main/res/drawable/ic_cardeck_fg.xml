@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stylized CarPlay-inspired split deck icon -->
+    <path
+        android:fillColor="#FF1E293B"
+        android:pathData="M24,34c0,-5.52 4.48,-10 10,-10h40c5.52,0 10,4.48 10,10v40c0,5.52 -4.48,10 -10,10H34c-5.52,0 -10,-4.48 -10,-10V34z" />
+    <!-- Left narrow dock bar -->
+    <path
+        android:fillColor="#FF38BDF8"
+        android:pathData="M30,35c0,-2.21 1.79,-4 4,-4h5v46h-5c-2.21,0 -4,-1.79 -4,-4V35z" />
+    <!-- Main navigation card -->
+    <path
+        android:fillColor="#FF0A84FF"
+        android:pathData="M43,31h19c2.21,0 4,1.79 4,4v38c0,2.21 -1.79,4 -4,4H43V31z" />
+    <!-- Navigation arrow inside map card -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54.5,41L62,62l-7.5,-4.5L47,62L54.5,41z" />
+    <!-- Right top guidance card -->
+    <path
+        android:fillColor="#FF30D158"
+        android:pathData="M70,31h4c2.21,0 4,1.79 4,4v16h-8V31z" />
+    <!-- Right bottom media card -->
+    <path
+        android:fillColor="#FFFF375F"
+        android:pathData="M70,55h8v18c0,2.21 -1.79,4 -4,4h-4V55z" />
+</vector>

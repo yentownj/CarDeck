@@ -1,0 +1,24 @@
+CarDeck
+Copyright (C) 2026 CarDeck Contributors
+
+CarDeck is an open-source fork based on HyperCar by fw867:
+  Upstream repository: https://github.com/fw867/hypercar
+  Base revision:       v0.1.0.734 (commit 11cd42a)
+  Original license:    GNU General Public License v3.0 (GPL v3)
+
+Summary of modifications made in CarDeck:
+- Rebranded application ID to io.github.cardeck.app, package namespace,
+  native library (cardeck_core), launcher icon, and UI strings.
+- Added CarPlay-inspired 3-state interface (Dashboard / 4x2 App Grid /
+  Fullscreen Map) in app/src/main/java/io/github/cardeck/app/carui/CarPlayHome.kt
+  with a live toggle back to the classic desktop themes.
+- Added wireless CarPlay aftermarket box profile (disableBluetooth handoff,
+  relaxed audio format negotiation, HID 0..4 arming, Honda HFT A2DP passthrough).
+- Added One UI 9.0 / Galaxy Z Flip7 DOZE projection recovery and borderless
+  pure-black (#000000) outer cover screen navigation HUD (CoverScreenKeepAwake.kt,
+  CoverScreenHudView.kt).
+- Disabled automatic update checks against the upstream HyperCar repository.
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License. See LICENSE for full text.

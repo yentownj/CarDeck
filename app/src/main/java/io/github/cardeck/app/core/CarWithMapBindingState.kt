@@ -1,0 +1,237 @@
+package io.github.cardeck.app.core
+
+import io.github.cardeck.app.carui.MapProvider
+import io.github.cardeck.app.session.CarWithSourceProvider
+import io.github.cardeck.app.session.StartupRequirements
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.StampedLock
+
+/** Identity supplied by DisplayManager, never inferred from a numeric display ID alone. */
+internal data class CarWithMapIdentity(
+    val id: Int, val uniqueId: String, val name: String, val ownerUid: Int,
+    val ownerPackage: String, val type: Int, val width: Int, val height: Int,
+    val windowToken: String? = null,
+    val carPlusHostToken: String? = null,
+    val baiduSurface: String? = null,
+    val amapWindowToken: String? = null,
+) {
+    val xiaomiParent get() = ownerPackage == CarWithSourceProvider.Xiaomi.packageName && name == ownerPackage
+    // Keep Xiaomi AMap distinct from both Baidu and untagged CarLife+ windows.
+    val xiaomiBaidu get() = ownerPackage == CarWithSourceProvider.Xiaomi.packageName && windowToken != null
+    val xiaomiAmap get() = id > 0 && type == 5 && ownerPackage == CarWithSourceProvider.Xiaomi.packageName && windowToken == null
+    val boundXiaomiWindow get() = xiaomiBaidu || (xiaomiAmap && amapWindowToken != null)
+    val mapProvider get() = if (xiaomiBaidu) MapProvider.BAIDU else MapProvider.AMAP
+    fun acceptsBaiduWindow(): Boolean {
+        if (ownerPackage != CarWithSourceProvider.Xiaomi.packageName || ownerUid < 10000 ||
+            id <= 0 || type != 5 || (!xiaomiParent && name != "com.xiaomi.ucar.minimap")) return false
+        val prefix = "virtual:$ownerPackage,$ownerUid,$name,"
+        return uniqueId.startsWith(prefix) && uniqueId.length > prefix.length &&
+            uniqueId.substring(prefix.length).all { it in '0'..'9' }
+    }
+    val carPlusOwner get() = isCarPlusOwner(ownerPackage, ownerUid)
+    fun displayOnly() = copy(windowToken = null, carPlusHostToken = null, baiduSurface = null, amapWindowToken = null)
+    fun wire() = arrayOf(id.toString(), uniqueId, name, ownerUid.toString(), ownerPackage,
+        type.toString(), width.toString(), height.toString()).let { fields ->
+            when {
+                amapWindowToken != null -> fields + (AMAP_WINDOW + amapWindowToken)
+                xiaomiBaidu -> fields + (BAIDU_WINDOW + windowToken + ":" + requireNotNull(baiduSurface))
+                carPlusHostToken != null -> fields + arrayOf(requireNotNull(windowToken), carPlusHostToken)
+                windowToken != null -> fields + windowToken
+                else -> fields
+            }
+        }
+    companion object {
+        const val BAIDU_WINDOW = "baidu:"
+        const val AMAP_WINDOW = "amap:"
+        private val surface = Regex("""[mc]\.\d{5,10}\.\d{1,5}\.\d{1,20}\.[0-9a-fA-F]{1,16}""")
+        private val token = Regex("[0-9a-fA-F]{1,16}")
+        // ColorOS can omit the package on a system virtual display. Preserve that
+        // distinction from "android" when comparing identities across captures.
+        private fun isCarPlusOwner(pkg: String, uid: Int) = (pkg.isEmpty() && uid == 1000) ||
+            pkg == "android" || pkg == "com.autonavi.minimap" ||
+            pkg.startsWith("com.oplus.") || pkg.startsWith("com.coloros.")
+
+        fun parse(fields: Array<String>?, discoveringCarPlus: Boolean = false): CarWithMapIdentity? {
+            if (fields == null || fields.size !in 8..10) return null
+            val tagged = fields.getOrNull(8)
+            val baiduParts = tagged?.takeIf { it.startsWith(BAIDU_WINDOW) }
+                ?.removePrefix(BAIDU_WINDOW)?.split(':', limit = 2)
+            if (baiduParts != null && (baiduParts.size != 2 || !surface.matches(baiduParts[1]))) return null
+            val baidu = baiduParts != null
+            val amap = tagged?.takeIf { it.startsWith(AMAP_WINDOW) }?.removePrefix(AMAP_WINDOW)
+            if (amap != null && (fields.size != 9 || fields[4] != CarWithSourceProvider.Xiaomi.packageName ||
+                    !token.matches(amap))) return null
+            val window = baiduParts?.first() ?: tagged?.takeIf { amap == null }
+            val baiduSurface = baiduParts?.last()
+            // Anonymous displays have no package binding. Carry both verified
+            // window identities through Binder, even if UCar survives a host switch.
+            val host = fields.getOrNull(9)
+            if ((fields[4].isEmpty() && window != null) != (host != null)) return null
+            if (host != null && (!token.matches(host) || host == window)) return null
+            val uid = fields[3].toIntOrNull() ?: return null
+            // A delegated Car+ display is only a candidate until the shell binds a visible UCar window.
+            val carPlus = isCarPlusOwner(fields[4], uid) && (discoveringCarPlus || window != null)
+            if (window != null) {
+                if (!token.matches(window)) return null
+                if (!baidu && !carPlus && fields[4] !in StartupRequirements.SYSTEM_MAP_PACKAGES) return null
+            }
+            val id = fields[0].toIntOrNull() ?: return null
+            val type = fields[5].toIntOrNull() ?: return null
+            val w = fields[6].toIntOrNull() ?: return null
+            val h = fields[7].toIntOrNull() ?: return null
+            // Car+ and system CarLife+ display names vary. The shell also verifies the unique
+            // owner UID and the AMap UCar window before and after each filtered read.
+            val validName = when (fields[4]) {
+                CarWithSourceProvider.Xiaomi.packageName -> fields[2] == "com.xiaomi.ucar.minimap" || fields[2] == fields[4]
+                CarWithSourceProvider.Oppo.packageName, in StartupRequirements.SYSTEM_MAP_PACKAGES -> fields[2].isNotBlank()
+                else -> carPlus && fields[2].isNotBlank()
+            }
+            if (id <= 0 || fields[1].isBlank() || !validName || uid < 0 ||
+                uid < 10000 && !(carPlus && uid == 1000) || type != 5 ||
+                w !in 1..16384 || h !in 1..16384) return null
+            return CarWithMapIdentity(id, fields[1], fields[2], uid, fields[4], type, w, h, window, host, baiduSurface, amap)
+                .takeIf { !baidu || it.acceptsBaiduWindow() }
+        }
+    }
+}
+
+internal data class CarWithMapObservation(
+    val source: CarWithMapIdentity?, val focused: Boolean?, val parentId: String?,
+) {
+    companion object {
+        fun parse(fields: Array<String>?, owner: String = CarWithSourceProvider.Xiaomi.packageName): CarWithMapObservation {
+            if (owner == CarWithSourceProvider.Xiaomi.packageName && fields?.size == 2 && fields[0] == "focused" && fields[1].isNotBlank())
+                return CarWithMapObservation(null, true, fields[1])
+            if (fields?.size == 2 && fields[0] == "away") return CarWithMapObservation(null, false, null)
+            // Both Car+ ownership modes and system CarLife+ bind to a specific UCar window.
+            val system = owner in StartupRequirements.SYSTEM_MAP_PACKAGES
+            val trackedCarPlus = owner == CarWithSourceProvider.Oppo.packageName
+            val identitySize = when {
+                owner == CarWithSourceProvider.Xiaomi.packageName &&
+                    fields?.getOrNull(8)?.let { it.startsWith(CarWithMapIdentity.BAIDU_WINDOW) ||
+                        it.startsWith(CarWithMapIdentity.AMAP_WINDOW) } == true -> 9
+                trackedCarPlus && fields?.getOrNull(4) == "" -> 10
+                system || trackedCarPlus -> 9
+                else -> 8
+            }
+            val hasFocus = fields?.size == identitySize + 1
+            if (owner == CarWithSourceProvider.Xiaomi.packageName && hasFocus &&
+                fields?.last() !in focusValues) return CarWithMapObservation(null, null, null)
+            val identity = if (hasFocus) fields?.copyOfRange(0, identitySize) else fields
+            val source = CarWithMapIdentity.parse(identity)
+                ?.takeIf {
+                    if (it.xiaomiBaidu) it.ownerPackage == owner && hasFocus &&
+                        (it.xiaomiParent || fields?.last() == "away")
+                    else if (it.amapWindowToken != null) it.ownerPackage == owner && hasFocus
+                    else if (trackedCarPlus) hasFocus && it.carPlusOwner && it.windowToken != null
+                    else it.ownerPackage == owner && (!system || hasFocus && it.windowToken != null)
+                }
+            val parent = source?.takeIf { it.xiaomiParent || owner != CarWithSourceProvider.Xiaomi.packageName }?.uniqueId
+            val focused = when (fields?.takeIf { it.size == 1 || hasFocus }?.last()) {
+                "focused" -> true.takeIf { parent != null }
+                "away" -> false
+                else -> null
+            }
+            return CarWithMapObservation(source, focused, parent)
+        }
+        private val focusValues = setOf("focused", "away", "unknown")
+    }
+}
+
+/** Written by the serialized observer. A missed sample withdraws permission without inventing a new page entry. */
+internal class CarWithForegroundEntry {
+    private var display: String? = null
+    private var revision = 0L
+    @Volatile var current = 0L
+        private set
+
+    fun observe(focused: Boolean?, parentId: String?) {
+        if (focused == false) display = null
+        if (focused != true || parentId.isNullOrBlank()) {
+            current = 0
+            return
+        }
+        if (display != parentId) {
+            display = parentId
+            revision++
+        }
+        current = revision
+    }
+}
+
+/** Only one current observation. A retired Binder call may still occupy the other worker. */
+internal class CarWithMapProbes {
+    private val outstanding = mutableSetOf<Long>()
+    private var current: Long? = null
+
+    @Synchronized fun available() = current == null && outstanding.size < 2
+    @Synchronized fun start(id: Long): Boolean {
+        if (!available() || !outstanding.add(id)) return false
+        current = id
+        return true
+    }
+    @Synchronized fun retire(id: Long? = null) {
+        if (id == null || current == id) current = null
+    }
+    @Synchronized fun finish(id: Long) {
+        outstanding.remove(id)
+        retire(id)
+    }
+}
+
+internal class CarWithMapBindingState<T : Any> {
+    class Binding<T : Any>(val source: CarWithMapIdentity, val service: T, val access: Any,
+                           val generation: Long = generations.incrementAndGet())
+    private val lock = StampedLock()
+    @Volatile var current: Binding<T>? = null
+        private set
+    fun update(source: CarWithMapIdentity, service: T, access: Any = service): Binding<T> {
+        val stamp = lock.writeLock()
+        try {
+            return current?.takeIf { it.source == source && it.service === service && it.access === access }
+                ?: Binding(source, service, access).also { current = it }
+        } finally { lock.unlockWrite(stamp) }
+    }
+    // A new encoder can open the same display after stopUI. Keep the advertised
+    // card number but fence late capture failures and write permits from its predecessor.
+    fun forEncoder(expected: Binding<T>): Binding<T>? {
+        val stamp = lock.writeLock()
+        try {
+            if (current !== expected) return null
+            return Binding(expected.source, expected.service, expected.access, expected.generation).also { current = it }
+        } finally { lock.unlockWrite(stamp) }
+    }
+
+    fun clearIfCurrent(expected: Binding<T>? = null): Boolean {
+        val stamp = lock.writeLock()
+        try {
+            if (expected != null && current !== expected) return false
+            current = null
+            return true
+        } finally { lock.unlockWrite(stamp) }
+    }
+
+    fun clear() { clearIfCurrent() }
+    fun isCurrent(binding: Binding<T>) = current === binding
+
+    // Called under the observer's lifecycle lock. Rediscovering the same
+    // surface keeps its ticket, but supersedes a pending capture's failure.
+    fun clearAfterCapture(binding: Binding<T>, captureRevision: Long, currentRevision: Long): Boolean =
+        (!binding.source.boundXiaomiWindow || captureRevision == currentRevision) && clearIfCurrent(binding)
+
+    // This runs on the bounded verifier, outside the native writer and the local
+    // write lock. An identical display after a reconnect still has a new ticket.
+    inline fun verifyWindow(binding: Binding<T>, matches: (CarWithMapIdentity) -> Boolean): Boolean {
+        if (!isCurrent(binding)) return false
+        if (!binding.source.boundXiaomiWindow) return true
+        return matches(binding.source) && isCurrent(binding)
+    }
+    fun acquireWrite(binding: Binding<T>): Long {
+        val stamp = lock.tryReadLock()
+        if (stamp == 0L || current === binding) return stamp
+        lock.unlockRead(stamp)
+        return 0L
+    }
+    fun releaseWrite(stamp: Long) { if (stamp != 0L) lock.unlockRead(stamp) }
+    private companion object { val generations = AtomicLong() }
+}

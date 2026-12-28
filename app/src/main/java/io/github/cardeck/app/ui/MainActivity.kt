@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Settings
@@ -286,7 +287,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class AppTab(@androidx.annotation.StringRes val title: Int, val icon: ImageVector) {
     Home(R.string.phone_home, Icons.Rounded.Home),
-    Diagnostics(R.string.phone_diagnostics, Icons.Rounded.BugReport),
+    MyCar(R.string.phone_my_head_unit, Icons.Rounded.DirectionsCar),
     Settings(R.string.phone_settings, Icons.Rounded.Settings),
 }
 
@@ -407,12 +408,12 @@ private fun MainContent(projectionHomeRequest: Int, onStart: () -> Unit, systemP
     UpdateDialogs()
 
     val homeTitle = stringResource(AppTab.Home.title)
-    val diagnosticsTitle = stringResource(AppTab.Diagnostics.title)
+    val myCarTitle = stringResource(AppTab.MyCar.title)
     val settingsTitle = stringResource(AppTab.Settings.title)
-    val navItems = remember(homeTitle, diagnosticsTitle, settingsTitle) {
+    val navItems = remember(homeTitle, myCarTitle, settingsTitle) {
         listOf(
             LiquidGlassNavItem(label = homeTitle, icon = AppTab.Home.icon),
-            LiquidGlassNavItem(label = diagnosticsTitle, icon = AppTab.Diagnostics.icon),
+            LiquidGlassNavItem(label = myCarTitle, icon = AppTab.MyCar.icon),
             LiquidGlassNavItem(label = settingsTitle, icon = AppTab.Settings.icon),
         )
     }
@@ -513,7 +514,10 @@ private fun MainContent(projectionHomeRequest: Int, onStart: () -> Unit, systemP
                                             onOpenShizukuSettings = { tabIndex = AppTab.Settings.ordinal },
                                         )
 
-                                        AppTab.Diagnostics -> DiagnosticsTab()
+                                        AppTab.MyCar -> io.github.cardeck.app.ui.screens.MyCarTab(
+                                            startup = startup,
+                                            linkConnected = projectionBusy,
+                                        )
 
                                         AppTab.Settings -> SettingsScreen(
                                             startup = startup,
@@ -635,7 +639,7 @@ private data class DiagnosticsSnapshotSlice(
 )
 
 @Composable
-private fun DiagnosticsTab() {
+internal fun DiagnosticsTab() {
     val slice by collectSessionSlice {
         DiagnosticsSnapshotSlice(it.recentLogs, it.lastLogId, it.logRecording, it.lastExportPath)
     }

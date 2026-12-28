@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Contrast
@@ -77,20 +78,106 @@ import io.github.cardeck.app.update.UpdateCenter
 
 private enum class SettingsPage(@androidx.annotation.StringRes val title: Int) {
     Main(R.string.phone_settings),
-    Car(R.string.phone_my_head_unit),
-    ElectricVehicle(R.string.phone_electric_vehicles),
-    HeadUnitPicker(R.string.phone_choose_a_head_unit_profile),
     Display(R.string.phone_display_and_sound),
     CarUi(R.string.phone_car_ui),
     Permissions(R.string.phone_permissions_and_background),
     Advanced(R.string.phone_advanced_settings),
+    Diagnostics(R.string.phone_diagnostics),
     About(R.string.phone_about),
     Developer(R.string.phone_developer_menu);
 
-    val parent: SettingsPage get() = when (this) {
-        ElectricVehicle -> HeadUnitPicker
-        HeadUnitPicker -> Car
-        else -> Main
+    val parent: SettingsPage get() = Main
+}
+
+/** Standalone bottom-tab screen for "我的车机" (replaces Diagnostics in the center tab slot). */
+@Composable
+fun MyCarTab(
+    startup: StartupReadiness,
+    modifier: Modifier = Modifier,
+    linkConnected: Boolean = false,
+) {
+    val pal = LocalAppPalette.current
+    val dark = pal.dark
+    val cardBg = if (dark) Color(0xFF161920) else Color.White
+    val borderCol = if (dark) Color(0x14FFFFFF) else Color(0x120F172A)
+    val revision = SettingsRevision.value
+    val target = remember(revision) { SettingsStore.projectionTarget }
+    val coverHudEnabled = remember(revision) { SettingsStore.coverHudEnabled }
+
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    var electricProfile by rememberSaveable { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = showPicker || electricProfile != null) {
+        if (electricProfile != null) electricProfile = null else showPicker = false
+    }
+
+    if (showPicker && electricProfile == null) {
+        HeadUnitPickerScreen(
+            connected = linkConnected,
+            modifier = modifier,
+            onOpenElectricVehicle = { electricProfile = it.name },
+            onClose = { showPicker = false },
+        )
+        return
+    }
+
+    Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        if (electricProfile != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(99.dp))
+                        .clickable { electricProfile = null }
+                        .padding(end = 10.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.ChevronLeft, null, tint = pal.accent, modifier = Modifier.size(22.dp))
+                    Text("返回", color = pal.accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                }
+                Text(stringResource(R.string.phone_electric_vehicles), color = pal.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                when (ElectricVehicleProfile.entries.firstOrNull { it.name == electricProfile } ?: ElectricVehicleProfile.Yadea) {
+                    ElectricVehicleProfile.Yadea -> ElectricVehicleSettings(target == ProjectionTarget.Yadea, linkConnected)
+                }
+                Spacer(Modifier.height(10.dp + LocalFloatingNavBarClearance.current))
+            }
+        } else {
+            Text(
+                stringResource(R.string.phone_my_head_unit),
+                color = pal.text,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp).padding(bottom = 8.dp),
+            )
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (target != ProjectionTarget.Browser) AutoConnectSection(startup)
+                SettingsGroupCard(cardBg, borderCol) {
+                    SwitchRow(
+                        title = "外屏仪表",
+                        subtitle = "合盖显示外屏导航（Z Flip7 保持合盖可触控）",
+                        checked = coverHudEnabled,
+                        onCheckedChange = { SettingsStore.coverHudEnabled = it },
+                    )
+                }
+                HeadUnitSection(
+                    target = target,
+                    connected = linkConnected && target != ProjectionTarget.Yadea,
+                    onOpenPicker = { showPicker = true },
+                )
+                if (target != ProjectionTarget.Browser) TargetCarSection()
+                Spacer(Modifier.height(10.dp + LocalFloatingNavBarClearance.current))
+            }
+        }
     }
 }
 
@@ -114,15 +201,10 @@ fun SettingsScreen(
     val divCol = if (dark) Color(0x12FFFFFF) else Color(0x120F172A)
 
     var pageName by rememberSaveable { mutableStateOf(SettingsPage.Main.name) }
-    var electricProfile by rememberSaveable { mutableStateOf(ElectricVehicleProfile.Yadea.name) }
-    val pickerState = rememberSaveableStateHolder()
     val revision = SettingsRevision.value
-    val target = remember(revision) { SettingsStore.projectionTarget }
     val developerMode = remember(revision) { SettingsStore.developerModeEnabled }
     val developerMenuVisible = remember(revision) { SettingsStore.developerMenuVisible }
     val themeMode = remember(revision) { SettingsStore.appThemeMode }
-    val profileLabel = remember(revision) { HeadUnitProfiles.selection().displayLabel(context) }
-    val coverHudEnabled = remember(revision) { SettingsStore.coverHudEnabled }
     val isSelfRenderedUi = startup.source == "car_ui"
 
     val page = SettingsPage.entries.firstOrNull {
@@ -131,25 +213,7 @@ fun SettingsScreen(
             (it != SettingsPage.CarUi || isSelfRenderedUi)
     } ?: SettingsPage.Main
     fun open(destination: SettingsPage) { pageName = destination.name }
-    BackHandler(enabled = page != SettingsPage.Main && page != SettingsPage.HeadUnitPicker) { open(page.parent) }
-
-    if (page == SettingsPage.HeadUnitPicker) {
-        pickerState.SaveableStateProvider(SettingsPage.HeadUnitPicker.name) {
-            HeadUnitPickerScreen(
-                connected = linkConnected,
-                modifier = modifier,
-                onOpenElectricVehicle = {
-                    electricProfile = it.name
-                    open(SettingsPage.ElectricVehicle)
-                },
-                onClose = {
-                    pickerState.removeState(SettingsPage.HeadUnitPicker.name)
-                    open(SettingsPage.Car)
-                },
-            )
-        }
-        return
-    }
+    BackHandler(enabled = page != SettingsPage.Main) { open(page.parent) }
 
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
         // Header
@@ -192,16 +256,8 @@ fun SettingsScreen(
             ) {
                 when (page) {
                     SettingsPage.Main -> {
-                        // Group 1: Car / Display / Car UI
+                        // Group 1: Display / Car UI
                         SettingsGroupCard(cardBg, borderCol) {
-                            GroupedSettingsRow(
-                                icon = Icons.Rounded.DirectionsCar,
-                                iconBg = Color(0xFF0A84FF),
-                                title = "我的车机",
-                                subtitle = profileLabel,
-                                onClick = { open(SettingsPage.Car) },
-                            )
-                            HorizontalDivider(Modifier.padding(start = 56.dp), color = divCol)
                             GroupedSettingsRow(
                                 icon = Icons.Rounded.Tune,
                                 iconBg = Color(0xFFFF375F),
@@ -276,7 +332,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        // Group 3: Advanced & About (no duplicate Diagnostics!)
+                        // Group 3: Advanced / Diagnostics / About
                         SettingsGroupCard(cardBg, borderCol) {
                             GroupedSettingsRow(
                                 icon = Icons.Rounded.Tune,
@@ -284,6 +340,14 @@ fun SettingsScreen(
                                 title = "高级选项",
                                 subtitle = "语言 · 设备标识 · 重置配对",
                                 onClick = { open(SettingsPage.Advanced) },
+                            )
+                            HorizontalDivider(Modifier.padding(start = 56.dp), color = divCol)
+                            GroupedSettingsRow(
+                                icon = Icons.Rounded.BugReport,
+                                iconBg = Color(0xFF475569),
+                                title = "诊断日志",
+                                subtitle = "导出排查日志与连接状态",
+                                onClick = { open(SettingsPage.Diagnostics) },
                             )
                             HorizontalDivider(Modifier.padding(start = 56.dp), color = divCol)
                             GroupedSettingsRow(
@@ -306,28 +370,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    SettingsPage.Car -> {
-                        if (target != ProjectionTarget.Browser) AutoConnectSection(startup)
-                        SettingsGroupCard(cardBg, borderCol) {
-                            SwitchRow(
-                                title = "外屏仪表",
-                                subtitle = "合盖显示外屏导航（Z Flip7 保持合盖可触控）",
-                                checked = coverHudEnabled,
-                                onCheckedChange = { SettingsStore.coverHudEnabled = it },
-                            )
-                        }
-                        HeadUnitSection(
-                            target = target,
-                            connected = linkConnected && target != ProjectionTarget.Yadea,
-                            onOpenPicker = { open(SettingsPage.HeadUnitPicker) },
-                        )
-                        if (target != ProjectionTarget.Browser) TargetCarSection()
-                    }
-
-                    SettingsPage.ElectricVehicle -> when (ElectricVehicleProfile.entries.firstOrNull { it.name == electricProfile }
-                        ?: ElectricVehicleProfile.Yadea) {
-                        ElectricVehicleProfile.Yadea -> ElectricVehicleSettings(target == ProjectionTarget.Yadea, linkConnected)
-                    }
+                    SettingsPage.Diagnostics -> io.github.cardeck.app.ui.DiagnosticsTab()
 
                     SettingsPage.Display -> {
                         CarSourceSection(
@@ -396,8 +439,6 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-
-                    SettingsPage.HeadUnitPicker -> Unit
                 }
                 Spacer(Modifier.height(10.dp + LocalFloatingNavBarClearance.current))
             }

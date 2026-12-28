@@ -132,7 +132,7 @@ jobs:
           cd rust-core
           cargo ndk -t arm64-v8a -o ../app/src/main/jniLibs build --release
           ls -la ../app/src/main/jniLibs/arm64-v8a/
-          test -f ../app/src/main/jniLibs/arm64-v8a/libhypercar_core.so
+          test -f ../app/src/main/jniLibs/arm64-v8a/libcardeck_core.so
 
       - name: 配置 Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -203,7 +203,7 @@ jobs:
         run: |
           set -eu
           chmod +x gradlew
-          ./gradlew :app:assembleRelease -Phypercar.officialBuild=true --stacktrace
+          ./gradlew :app:assembleRelease -Pcardeck.officialBuild=true --stacktrace
 
       - name: 校验签名并打包
         id: package
@@ -240,12 +240,12 @@ jobs:
 
           # 附带核对 APK 内确有 Rust 核心层（防止 cargo-ndk 产物没被打包的静默失败）
           if command -v unzip >/dev/null 2>&1; then
-            unzip -l "$APK" | grep -q "lib/arm64-v8a/libhypercar_core.so" \
-              || { echo "::error::APK 内缺少 libhypercar_core.so——cargo-ndk 产物未进入打包目录"; exit 1; }
-            echo "APK 内 libhypercar_core.so 已确认"
+            unzip -l "$APK" | grep -q "lib/arm64-v8a/libcardeck_core.so" \
+              || { echo "::error::APK 内缺少 libcardeck_core.so——cargo-ndk 产物未进入打包目录"; exit 1; }
+            echo "APK 内 libcardeck_core.so 已确认"
           fi
 
-          NAME="HyperCar-${VERSION}-release.apk"
+          NAME="CarDeck-${VERSION}-release.apk"
           cp "$APK" "$NAME"
           SHA=$(sha256sum "$NAME" | cut -d' ' -f1)
           SIZE=$(du -h "$NAME" | cut -f1)
@@ -277,7 +277,7 @@ jobs:
         run: |
           set -eu
           {
-            echo "### HyperCar ${VERSION}（正式签名）"
+            echo "### CarDeck ${VERSION}（正式签名）"
             echo
             echo "| 项 | 值 |"
             echo "|---|---|"
@@ -352,18 +352,43 @@ jobs:
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             echo "Release $TAG 已存在，覆盖附件"
             gh release upload "$TAG" "$NAME" --repo "$REPO" --clobber
-            gh release edit "$TAG" --repo "$REPO" --title "HyperCar ${VERSION}" --notes-file notes.md --latest
+            gh release edit "$TAG" --repo "$REPO" --title "CarDeck ${VERSION}" --notes-file notes.md --latest
           else
             # --target 必须指向本次运行的提交：默认会打到默认分支 HEAD，
             # 从非默认分支发布时 tag 会指错提交
             gh release create "$TAG" "$NAME" \
               --repo "$REPO" \
               --target "$GITHUB_SHA" \
-              --title "HyperCar ${VERSION}" \
+              --title "CarDeck ${VERSION}" \
               --notes-file notes.md \
               --latest
           fi
           gh release view "$TAG" --repo "$REPO" --json url --jq .url >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: 同步发布 Gitee Release（如已配置 GITEE_TOKEN）
+        if: steps.meta.outputs.publish == 'true' && secrets.GITEE_TOKEN != ''
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_REPO: yentown/CarDeck
+          VERSION: ${{ steps.version.outputs.name }}
+          TAG: ${{ steps.version.outputs.tag }}
+          NAME: ${{ steps.package.outputs.name }}
+        run: |
+          set -euo pipefail
+          RESP=$(curl -sS -X POST "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases" \
+            -H "Content-Type: application/json" \
+            -d "$(python3 -c 'import json,os; print(json.dumps({"access_token": os.environ["GITEE_TOKEN"], "tag_name": os.environ["TAG"], "name": "CarDeck " + os.environ["VERSION"], "body": open("notes.md", encoding="utf-8").read(), "target_commitish": "main"}))')")
+          REL_ID=$(python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); print(d.get("id",""))' <<< "$RESP")
+          if [ -z "$REL_ID" ]; then
+            # Tag may already exist: look up existing release id
+            REL_ID=$(curl -sS "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/tags/${TAG}?access_token=${GITEE_TOKEN}" \
+              | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); print(d.get("id",""))')
+          fi
+          test -n "$REL_ID" || { echo "::error::创建/获取 Gitee Release 失败: $RESP"; exit 1; }
+          curl -sS -f -X POST "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/${REL_ID}/attach_files" \
+            -F "access_token=${GITEE_TOKEN}" \
+            -F "file=@${NAME}" >/dev/null
+          echo "已同步附件 ${NAME} 到 Gitee Release ${TAG}"
 
       - name: 上传测试报告（失败时便于定位）
         if: failure()

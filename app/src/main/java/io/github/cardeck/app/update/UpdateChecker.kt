@@ -101,7 +101,10 @@ internal class UpdateChecks {
 
 object UpdateCenter {
 
-    private const val API = "https://api.github.com/repos/cardeck-app/cardeck/releases/latest"
+    private const val GITEE_REPO = "yentown/CarDeck"
+    private const val GITHUB_REPO = "yentownj/CarDeck"
+    private const val GITEE_API = "https://gitee.com/api/v5/repos/$GITEE_REPO/releases/latest"
+    private const val API = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
     private const val PREFS = "cardeck_update"
     private const val KEY_LAST_CHECK = "last_auto_check_at"
     private const val KEY_DISMISSED = "dismissed_tag"
@@ -120,7 +123,7 @@ object UpdateCenter {
 
     val currentBuild: Int get() = BuildConfig.VERSION_CODE
 
-    fun startupEnabled(context: Context) = prefs(context).getBoolean(KEY_STARTUP, false)
+    fun startupEnabled(context: Context) = prefs(context).getBoolean(KEY_STARTUP, true)
 
     fun setStartupEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_STARTUP, enabled).apply()
@@ -191,46 +194,88 @@ object UpdateCenter {
         }
 
     private suspend fun fetchLatest(context: Context): ReleaseInfo? = withContext(Dispatchers.IO) {
-        // 会话期间进程被绑到车机热点（无外网）——必须挑一条真有外网的网络，
-        // 否则「检查更新」100% 失败（2026-10-25 验证）。
-        val conn = io.github.cardeck.app.net.InternetRoute.open(context, API).apply {
+        // 国内优先 Gitee Releases，失败或无 Release 时自动回退 GitHub Releases。
+        // 两者均走 InternetRoute（连着车机热点时自动切蜂窝流量），并校验 SHA-256。
+        val sources = listOf(
+            SourceSpec("Gitee", GITEE_API, "https://gitee.com/$GITEE_REPO/releases"),
+            SourceSpec("GitHub", API, "https://github.com/$GITHUB_REPO/releases"),
+        )
+        var lastError: Exception? = null
+        var sawMissing = false
+        for (src in sources) {
+            try {
+                val info = fetchFromSource(context, src)
+                if (info != null) return@withContext info
+                sawMissing = true
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                CarDeckRepo.log("UPDATE: ${src.name} check failed: ${e.message}")
+                lastError = e
+            }
+        }
+        if (sawMissing && lastError == null) return@withContext null
+        throw lastError ?: IllegalStateException("检查更新失败")
+    }
+
+    private data class SourceSpec(val name: String, val apiUrl: String, val releasesBase: String)
+
+    private fun fetchFromSource(context: Context, src: SourceSpec): ReleaseInfo? {
+        val conn = io.github.cardeck.app.net.InternetRoute.open(context, src.apiUrl).apply {
             requestMethod = "GET"
-            setRequestProperty("Accept", "application/vnd.github+json")
-            // GitHub 要求带 User-Agent，否则 403
+            setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "CarDeck/${BuildConfig.VERSION_NAME}")
         }
         try {
             val code = conn.responseCode
-            if (code == 404) return@withContext null
+            if (code == 404) return null
             if (code == 403) {
-                // 未认证请求 60 次/小时；超限时给出可读提示
-                throw IllegalStateException("GitHub API 限流（稍后再试）")
+                throw IllegalStateException("${src.name} API 限流（稍后再试）")
             }
-            if (code !in 200..299) throw IllegalStateException("GitHub 返回 HTTP $code")
-
-            parseRelease(JSONObject(conn.inputStream.bufferedReader().use { it.readText() }))
+            if (code !in 200..299) throw IllegalStateException("${src.name} 返回 HTTP $code")
+            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            return parseReleaseFrom(json, src.releasesBase)
         } finally {
             conn.disconnect()
         }
     }
 
-    internal fun parseRelease(json: JSONObject): ReleaseInfo? {
+    internal fun parseRelease(json: JSONObject): ReleaseInfo? =
+        parseReleaseFrom(json, "https://github.com/$GITHUB_REPO/releases")
+
+    private fun parseReleaseFrom(json: JSONObject, releasesBase: String): ReleaseInfo? {
         val tag = json.optString("tag_name")
-        val expected = releaseAsset(tag, 0, null) ?: return null
+        val expected = releaseAsset(tag, 0, null, releasesBase) ?: return null
+        val targetName = expected.apkUrl?.substringAfterLast('/')
         val apk = json.optJSONArray("assets")?.let { assets ->
             (0 until assets.length()).asSequence().mapNotNull(assets::optJSONObject)
-                .firstOrNull { it.optString("name") == expected.apkUrl?.substringAfterLast('/') &&
-                    it.optString("browser_download_url") == expected.apkUrl }
+                .firstOrNull {
+                    it.optString("name") == targetName &&
+                        it.optString("browser_download_url").startsWith("https://")
+                }
         }
-        return expected.copy(notes = json.optString("body").trim(), publishedAt = json.optString("published_at"),
-            apkUrl = apk?.let { expected.apkUrl }, apkSize = apk?.optLong("size") ?: 0L,
-            sha256 = apk?.optString("digest")?.takeIf { it.isNotBlank() && it != "null" }?.removePrefix("sha256:"))
+        val notes = json.optString("body").trim()
+        val digestHash = apk?.optString("digest")?.takeIf { it.isNotBlank() && it != "null" }?.removePrefix("sha256:")
+        val noteHash = Regex("""SHA-256\s*\|\s*`?([0-9a-fA-F]{64})`?""").find(notes)?.groupValues?.get(1)?.lowercase()
+        val resolvedUrl = apk?.optString("browser_download_url")?.takeIf { it.isNotBlank() }
+        val published = json.optString("published_at").ifBlank { json.optString("created_at") }
+        return expected.copy(
+            notes = notes,
+            publishedAt = published,
+            apkUrl = resolvedUrl,
+            apkSize = apk?.optLong("size") ?: 0L,
+            sha256 = digestHash ?: noteHash,
+        )
     }
 
-    internal fun releaseAsset(tag: String, size: Long, hash: String?): ReleaseInfo? {
+    internal fun releaseAsset(
+        tag: String,
+        size: Long,
+        hash: String?,
+        base: String = "https://github.com/$GITHUB_REPO/releases",
+    ): ReleaseInfo? {
         if (!tag.matches(Regex("""[vV]?\d+(\.\d+){1,4}"""))) return null
         val version = tag.trimStart('v', 'V')
-        val base = "https://github.com/cardeck-app/cardeck/releases"
         val name = "CarDeck-$version-release.apk"
         val url = "$base/download/$tag/$name"
         return ReleaseInfo(tag, version, "", "$base/tag/$tag", url, size, "", hash)

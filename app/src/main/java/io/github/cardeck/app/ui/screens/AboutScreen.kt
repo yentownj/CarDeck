@@ -143,10 +143,15 @@ fun AboutScreen(modifier: Modifier = Modifier) {
                 InfoRow(label = stringResource(R.string.phone_author), value = "CarDeck (upstream: fw867)")
                 InfoRow(
                     label = stringResource(R.string.phone_source_repository),
-                    value = "github.com/fw867/hypercar (GPL v3)",
+                    value = "github.com/yentownj/CarDeck",
+                    onClick = { openUrl(context, "https://github.com/yentownj/CarDeck") },
+                )
+                InfoRow(
+                    label = "上游开源致谢",
+                    value = "fw867/hypercar (GPL v3)",
                     onClick = { openUrl(context, "https://github.com/fw867/hypercar") },
                 )
-                InfoRow(label = stringResource(R.string.phone_update_source), value = "GPL v3 Open Source")
+                InfoRow(label = stringResource(R.string.phone_update_source), value = "Gitee 优先 · GitHub 兜底")
             }
         }
 

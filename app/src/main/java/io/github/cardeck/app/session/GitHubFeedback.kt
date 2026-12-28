@@ -65,7 +65,7 @@ internal fun feedbackExcerpt(recent: List<String>): String {
 object GitHubFeedback {
 
     /** 反馈目标仓库。 */
-    const val REPO = "cardeck-app/cardeck"
+    const val REPO = "yentownj/CarDeck"
 
     /** `issues/new` 基础地址。 */
     const val NEW_ISSUE_URL = "https://github.com/$REPO/issues/new"

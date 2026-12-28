@@ -14,6 +14,7 @@ import android.view.Display
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import io.github.cardeck.app.session.CarDeckRepo
+import io.github.cardeck.app.settings.SettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -67,6 +68,10 @@ internal object CoverScreenKeepAwake {
 
         @Suppress("DEPRECATION")
         fun ensureOverlayAndWake(reason: String) {
+            if (!SettingsStore.coverHudEnabled) {
+                removeOverlay("disabled_in_settings")
+                return
+            }
             if (dismissedManually) return
             val inner = dm.getDisplay(0)
             val folded = inner != null && inner.state == Display.STATE_OFF
@@ -163,7 +168,9 @@ internal object CoverScreenKeepAwake {
         val poll = launch {
             while (isActive) {
                 val inner = dm.getDisplay(0)
-                if (inner != null && inner.state != Display.STATE_OFF) {
+                if (!SettingsStore.coverHudEnabled) {
+                    removeOverlay("disabled_in_settings")
+                } else if (inner != null && inner.state != Display.STATE_OFF) {
                     dismissedManually = false
                     removeOverlay("unfolded")
                 } else if (!dismissedManually) {

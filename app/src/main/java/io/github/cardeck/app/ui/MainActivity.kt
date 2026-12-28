@@ -286,9 +286,8 @@ class MainActivity : ComponentActivity() {
 
 private enum class AppTab(@androidx.annotation.StringRes val title: Int, val icon: ImageVector) {
     Home(R.string.phone_home, Icons.Rounded.Home),
-    Settings(R.string.phone_settings, Icons.Rounded.Settings),
     Diagnostics(R.string.phone_diagnostics, Icons.Rounded.BugReport),
-    About(R.string.phone_about, Icons.Rounded.Info),
+    Settings(R.string.phone_settings, Icons.Rounded.Settings),
 }
 
 @Composable
@@ -408,15 +407,13 @@ private fun MainContent(projectionHomeRequest: Int, onStart: () -> Unit, systemP
     UpdateDialogs()
 
     val homeTitle = stringResource(AppTab.Home.title)
-    val settingsTitle = stringResource(AppTab.Settings.title)
     val diagnosticsTitle = stringResource(AppTab.Diagnostics.title)
-    val aboutTitle = stringResource(AppTab.About.title)
-    val navItems = remember(homeTitle, settingsTitle, diagnosticsTitle, aboutTitle) {
+    val settingsTitle = stringResource(AppTab.Settings.title)
+    val navItems = remember(homeTitle, diagnosticsTitle, settingsTitle) {
         listOf(
             LiquidGlassNavItem(label = homeTitle, icon = AppTab.Home.icon),
-            LiquidGlassNavItem(label = settingsTitle, icon = AppTab.Settings.icon),
             LiquidGlassNavItem(label = diagnosticsTitle, icon = AppTab.Diagnostics.icon),
-            LiquidGlassNavItem(label = aboutTitle, icon = AppTab.About.icon),
+            LiquidGlassNavItem(label = settingsTitle, icon = AppTab.Settings.icon),
         )
     }
     val backdropLayer = rememberGraphicsLayer()
@@ -516,15 +513,13 @@ private fun MainContent(projectionHomeRequest: Int, onStart: () -> Unit, systemP
                                             onOpenShizukuSettings = { tabIndex = AppTab.Settings.ordinal },
                                         )
 
+                                        AppTab.Diagnostics -> DiagnosticsTab()
+
                                         AppTab.Settings -> SettingsScreen(
                                             startup = startup,
                                             onRefreshSetup = { permVersion++ },
                                             linkConnected = projectionBusy,
                                         )
-
-                                        AppTab.Diagnostics -> DiagnosticsTab()
-
-                                        AppTab.About -> AboutScreen()
                                     }
                                 }
                             }

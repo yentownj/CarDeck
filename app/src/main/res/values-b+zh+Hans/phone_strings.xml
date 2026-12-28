@@ -330,7 +330,7 @@
     <string name="phone_allowed">"已允许"</string>
     <string name="phone_blocked">"已禁止"</string>
     <string name="phone_exempt">"已加入"</string>
-    <string name="phone_overlay_system_setting">"悬浮窗（后台启动豁免）"</string>
+    <string name="phone_overlay_system_setting">"外屏仪表权限（系统里叫「悬浮窗」）"</string>
     <string name="phone_music_card_notification_access">"音乐卡片通知使用权"</string>
     <string name="phone_granted">"已授予"</string>
     <string name="phone_request_permission">"申请权限"</string>

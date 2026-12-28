@@ -158,6 +158,14 @@ object SettingsStore {
         get() = p().getBoolean(KEY_AUTO_CONNECT, true)
         set(v) = p().edit().putBoolean(KEY_AUTO_CONNECT, v).apply()
 
+    /** Z Flip7 合盖时外屏纯黑无边框导航仪表（并保持折叠状态可触控）。 */
+    var coverHudEnabled: Boolean
+        get() = p().getBoolean("cover_hud_enabled", true)
+        set(v) {
+            p().edit().putBoolean("cover_hud_enabled", v).apply()
+            SettingsRevision.bump()
+        }
+
     internal fun compatibilityCaffEnabled(mac: String?): Boolean =
         io.github.cardeck.app.session.PairingEvidence.receiverKey(mac)?.let {
             p().getBoolean(KEY_COMPATIBILITY_CAFF + it, false)

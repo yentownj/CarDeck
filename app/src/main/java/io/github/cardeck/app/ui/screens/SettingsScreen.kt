@@ -79,7 +79,6 @@ import io.github.cardeck.app.update.UpdateCenter
 private enum class SettingsPage(@androidx.annotation.StringRes val title: Int) {
     Main(R.string.phone_settings),
     Display(R.string.phone_display_and_sound),
-    CarUi(R.string.phone_car_ui),
     Permissions(R.string.phone_permissions_and_background),
     Advanced(R.string.phone_advanced_settings),
     Diagnostics(R.string.phone_diagnostics),
@@ -106,9 +105,15 @@ fun MyCarTab(
 
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var electricProfile by rememberSaveable { mutableStateOf<String?>(null) }
+    var showCarUi by rememberSaveable { mutableStateOf(false) }
+    val isSelfRenderedUi = startup.source == "car_ui"
 
-    BackHandler(enabled = showPicker || electricProfile != null) {
-        if (electricProfile != null) electricProfile = null else showPicker = false
+    BackHandler(enabled = showPicker || electricProfile != null || showCarUi) {
+        when {
+            electricProfile != null -> electricProfile = null
+            showPicker -> showPicker = false
+            showCarUi -> showCarUi = false
+        }
     }
 
     if (showPicker && electricProfile == null) {
@@ -122,7 +127,41 @@ fun MyCarTab(
     }
 
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
-        if (electricProfile != null) {
+        if (showCarUi) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(99.dp))
+                        .clickable { showCarUi = false }
+                        .padding(end = 10.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.ChevronLeft, null, tint = pal.accent, modifier = Modifier.size(22.dp))
+                    Text("返回", color = pal.accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                }
+                Text("车机界面偏好", color = pal.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                var showProjectionApps by rememberSaveable { mutableStateOf(false) }
+                CarUiSection()
+                GlassPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    SettingsMenuItem(
+                        stringResource(R.string.phone_projection_apps),
+                        stringResource(R.string.phone_selected_apps_count, CarUiSettings.projectionPackages.size),
+                    ) { showProjectionApps = true }
+                }
+                if (showProjectionApps) {
+                    ProjectionAppsDialog { showProjectionApps = false }
+                }
+                VoiceAssistantSettingsSection()
+                Spacer(Modifier.height(10.dp + LocalFloatingNavBarClearance.current))
+            }
+        } else if (electricProfile != null) {
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -165,6 +204,17 @@ fun MyCarTab(
                     connected = linkConnected && target != ProjectionTarget.Yadea,
                     onOpenPicker = { showPicker = true },
                 )
+                if (isSelfRenderedUi) {
+                    SettingsGroupCard(cardBg, borderCol) {
+                        GroupedSettingsRow(
+                            icon = Icons.Rounded.Apps,
+                            iconBg = Color(0xFF30D158),
+                            title = "车机界面偏好",
+                            subtitle = "CarPlay 风格 · 默认导航 · 音乐 · 左右舵",
+                            onClick = { showCarUi = true },
+                        )
+                    }
+                }
                 if (target != ProjectionTarget.Browser) TargetCarSection()
                 Spacer(Modifier.height(10.dp + LocalFloatingNavBarClearance.current))
             }
@@ -199,9 +249,7 @@ fun SettingsScreen(
     val isSelfRenderedUi = startup.source == "car_ui"
 
     val page = SettingsPage.entries.firstOrNull {
-        it.name == pageName &&
-            (it != SettingsPage.Developer || developerMenuVisible) &&
-            (it != SettingsPage.CarUi || isSelfRenderedUi)
+        it.name == pageName && (it != SettingsPage.Developer || developerMenuVisible)
     } ?: SettingsPage.Main
     fun open(destination: SettingsPage) { pageName = destination.name }
     BackHandler(enabled = page != SettingsPage.Main) { open(page.parent) }
@@ -247,7 +295,7 @@ fun SettingsScreen(
             ) {
                 when (page) {
                     SettingsPage.Main -> {
-                        // Group 1: Display / Car UI
+                        // Group 1: Display
                         SettingsGroupCard(cardBg, borderCol) {
                             GroupedSettingsRow(
                                 icon = Icons.Rounded.Tune,
@@ -256,16 +304,6 @@ fun SettingsScreen(
                                 subtitle = "分辨率 · 帧率 · 音频通道",
                                 onClick = { open(SettingsPage.Display) },
                             )
-                            if (isSelfRenderedUi) {
-                                HorizontalDivider(Modifier.padding(start = 56.dp), color = divCol)
-                                GroupedSettingsRow(
-                                    icon = Icons.Rounded.Apps,
-                                    iconBg = Color(0xFF30D158),
-                                    title = "车机界面偏好",
-                                    subtitle = "CarPlay 风格 · 导航 · 音乐 · 左右舵",
-                                    onClick = { open(SettingsPage.CarUi) },
-                                )
-                            }
                         }
 
                         // Group 2: Permissions & Inline Appearance Switcher
@@ -371,21 +409,6 @@ fun SettingsScreen(
                         AudioSection()
                         ResolutionSection()
                         ScreenResourceSection()
-                    }
-
-                    SettingsPage.CarUi -> {
-                        var showProjectionApps by rememberSaveable { mutableStateOf(false) }
-                        CarUiSection()
-                        GlassPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                            SettingsMenuItem(
-                                stringResource(R.string.phone_projection_apps),
-                                stringResource(R.string.phone_selected_apps_count, CarUiSettings.projectionPackages.size),
-                            ) { showProjectionApps = true }
-                        }
-                        if (showProjectionApps) {
-                            ProjectionAppsDialog { showProjectionApps = false }
-                        }
-                        VoiceAssistantSettingsSection()
                     }
 
                     SettingsPage.Permissions -> {

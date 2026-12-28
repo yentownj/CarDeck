@@ -268,7 +268,7 @@ private fun ControlCard(
         AlertDialog(
             onDismissRequest = { certificates = emptyList() },
             title = { Text(stringResource(R.string.phone_export_cert_title)) },
-            text = { Text(stringResource(R.string.phone_export_cert_hint, certificates.size, SUPPORT_EMAIL)) },
+            text = { Text(stringResource(R.string.phone_export_cert_hint, certificates.size, "CarDeck GitHub Issues")) },
             confirmButton = {
                 TextButton(onClick = {
                     CarDeckRepo.exportLogs(certificates)

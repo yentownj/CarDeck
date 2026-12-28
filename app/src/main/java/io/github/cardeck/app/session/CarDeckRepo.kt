@@ -10054,13 +10054,13 @@ object CarDeckRepo {
         certificates.forEach { it.appendTo(this) }
     }
 
-    /** 写 `Download/HyperCar/hypercar-log-<时间戳>.txt`；Android 10+ 走 MediaStore 免权限。 */
+    /** 写 `Download/CarDeck/cardeck-log-<时间戳>.txt`；Android 10+ 走 MediaStore 免权限。 */
     private fun writeDownloadsFile(logs: List<String>, report: List<String>, previousMedia: List<String>,
                                    certificates: List<MfiCertificateExports.Sample>, clearId: Long): Result<String> = runCatching {
         val ctx = requireNotNull(appCtx) { "Repo 未初始化" }
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
             .format(java.util.Date())
-        val name = "hypercar-log-$stamp.txt"
+        val name = "cardeck-log-$stamp.txt"
         val text = formatExportLogText(
             stamp = stamp,
             appVersion = DeviceInfo.appVersion(ctx),
@@ -10074,7 +10074,7 @@ object CarDeckRepo {
         val values = android.content.ContentValues().apply {
             put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
             put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
-            put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/HyperCar")
+            put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/CarDeck")
             put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
         }
         val resolver = ctx.contentResolver
@@ -10094,7 +10094,7 @@ object CarDeckRepo {
             },
             discard = { resolver.delete(uri, null, null) },
         )
-        "/storage/emulated/0/Download/HyperCar/$name"
+        "/storage/emulated/0/Download/CarDeck/$name"
     }
 
     // ---------------------------------------------------------------- 常量

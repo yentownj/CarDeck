@@ -91,7 +91,7 @@ android {
             }
         }
         debug {
-            versionNameSuffix = "-cardeck2"
+            versionNameSuffix = "-cardeck3"
             isMinifyEnabled = false
         }
     }

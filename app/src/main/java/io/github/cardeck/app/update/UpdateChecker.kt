@@ -197,7 +197,7 @@ object UpdateCenter {
             requestMethod = "GET"
             setRequestProperty("Accept", "application/vnd.github+json")
             // GitHub 要求带 User-Agent，否则 403
-            setRequestProperty("User-Agent", "HyperCar/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("User-Agent", "CarDeck/${BuildConfig.VERSION_NAME}")
         }
         try {
             val code = conn.responseCode
@@ -230,8 +230,8 @@ object UpdateCenter {
     internal fun releaseAsset(tag: String, size: Long, hash: String?): ReleaseInfo? {
         if (!tag.matches(Regex("""[vV]?\d+(\.\d+){1,4}"""))) return null
         val version = tag.trimStart('v', 'V')
-        val base = "https://github.com/fw867/hypercar/releases"
-        val name = "HyperCar-$version-release.apk"
+        val base = "https://github.com/cardeck-app/cardeck/releases"
+        val name = "CarDeck-$version-release.apk"
         val url = "$base/download/$tag/$name"
         return ReleaseInfo(tag, version, "", "$base/tag/$tag", url, size, "", hash)
     }

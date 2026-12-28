@@ -62,7 +62,7 @@ import io.github.cardeck.app.update.InstallState
 import io.github.cardeck.app.update.UpdateDownloadService
 import io.github.cardeck.app.ui.openUpdateBrowser
 
-internal const val SUPPORT_EMAIL = "fw867@dotmail.com"
+internal const val SUPPORT_EMAIL = ""
 
 /**
  * 「关于」页（独立 Tab，位于诊断之后）：版本信息、作者、仓库、以及更新检查。
@@ -90,20 +90,18 @@ fun AboutScreen(modifier: Modifier = Modifier) {
             Box(
                 Modifier.size(72.dp)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(colorResource(R.color.ic_launcher_background)),
+                    .background(androidx.compose.ui.graphics.Color(0xFF0E213A)),
             ) {
-                // The launcher foreground includes adaptive-icon safe-area padding.
-                // Enlarge only the artwork inside the badge, keeping its outer bounds clipped.
                 Image(
-                    painter = painterResource(R.drawable.ic_launcher_glyph),
-                    contentDescription = stringResource(R.string.phone_hypercar_logo),
-                    modifier = Modifier.fillMaxSize().scale(1.55f),
+                    painter = painterResource(R.drawable.ic_cardeck_fg),
+                    contentDescription = "CarDeck",
+                    modifier = Modifier.fillMaxSize().scale(1.25f),
                 )
             }
             Spacer(modifier = Modifier.width(14.dp))
             Column {
                 Text(
-                    text = "HyperCar",
+                    text = "CarDeck",
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontFamily = FontFamily.Monospace,
                     ),
@@ -143,15 +141,6 @@ fun AboutScreen(modifier: Modifier = Modifier) {
             SectionLabel(text = stringResource(R.string.phone_about))
             GlassPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
                 InfoRow(label = stringResource(R.string.phone_author), value = "CarDeck (upstream: fw867)")
-                InfoRow(label = stringResource(R.string.phone_email), value = SUPPORT_EMAIL) {
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$SUPPORT_EMAIL")))
-                    } catch (_: android.content.ActivityNotFoundException) {
-                        context.getSystemService(ClipboardManager::class.java)
-                            .setPrimaryClip(ClipData.newPlainText("Email", SUPPORT_EMAIL))
-                        Toast.makeText(context, R.string.phone_email_copied, Toast.LENGTH_SHORT).show()
-                    }
-                }
                 InfoRow(
                     label = stringResource(R.string.phone_source_repository),
                     value = "github.com/fw867/hypercar (GPL v3)",

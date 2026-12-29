@@ -108,6 +108,7 @@
         <package android:name="ru.yandex.music" />
         <package android:name="cmccwm.mobilemusic" />
         <package android:name="com.huawei.music" />
+        <package android:name="com.trim.music" />
         <package android:name="com.ss.android.ugc.aweme" />
         <package android:name="com.phoenix.read" />
         <package android:name="com.smile.gifmaker" />

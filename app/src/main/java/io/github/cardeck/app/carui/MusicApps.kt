@@ -34,6 +34,7 @@ object MusicApps {
         "ru.yandex.music",          // Yandex 音乐
         "cmccwm.mobilemusic",       // 咪咕音乐
         "com.huawei.music",         // 华为音乐
+        "com.trim.music",           // 飞牛音乐
     )
 
     // Serialize the check and launch with a simultaneous automatic music-card projection.

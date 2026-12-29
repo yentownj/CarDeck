@@ -398,7 +398,6 @@ internal fun CarPlayHomeContent(
                             dateText = dateText,
                             p = p,
                             modifier = Modifier.fillMaxWidth().weight(1f),
-                            onOpenMap = ::openMapFullscreen,
                             onQuickRoute = { dest ->
                                 Toast.makeText(context, "打开高德导航：$dest", Toast.LENGTH_SHORT).show()
                                 openMapFullscreen()
@@ -749,7 +748,6 @@ private fun CarPlayIdleCard(
     dateText: String,
     p: CarPlayPalette,
     modifier: Modifier,
-    onOpenMap: () -> Unit,
     onQuickRoute: (String) -> Unit,
 ) {
     Column(
@@ -760,28 +758,10 @@ private fun CarPlayIdleCard(
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-            Column {
-                Text(timeText, color = p.ink, fontSize = 42.sp, fontWeight = FontWeight.SemiBold, lineHeight = 44.sp)
-                Spacer(Modifier.height(4.dp))
-                Text(dateText, color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            }
-            Row(
-                Modifier.clip(RoundedCornerShape(99.dp))
-                    .background(p.blue.copy(alpha = 0.14f))
-                    .clickable(onClick = onOpenMap)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(Icons.Rounded.OpenInFull, null, tint = p.blue, modifier = Modifier.size(13.dp))
-                Text(
-                    "全屏地图",
-                    color = p.blue,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+        Column {
+            Text(timeText, color = p.ink, fontSize = 44.sp, fontWeight = FontWeight.SemiBold, lineHeight = 46.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(dateText, color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf("回家" to Icons.Rounded.Home, "去公司" to Icons.Rounded.Work).forEach { (label, icon) ->

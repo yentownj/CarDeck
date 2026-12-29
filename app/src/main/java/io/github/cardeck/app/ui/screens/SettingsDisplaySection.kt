@@ -176,6 +176,26 @@ internal fun ResolutionSection() {
                 }
                 HorizontalDivider(color = c.divider)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("界面缩放", color = c.text, style = MaterialTheme.typography.titleSmall)
+                        Text("按屏幕分辨率自适应", color = c.muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    io.github.cardeck.app.ui.components.CardeckSegmentedControl(
+                        options = listOf(
+                            io.github.cardeck.app.carui.CarUiScale.COMPACT to "紧凑",
+                            io.github.cardeck.app.carui.CarUiScale.STANDARD to "标准",
+                            io.github.cardeck.app.carui.CarUiScale.LARGE to "放大",
+                        ),
+                        selected = io.github.cardeck.app.carui.CarUiSettings.uiScale,
+                        onSelect = io.github.cardeck.app.carui.CarUiSettings::updateUiScale,
+                    )
+                }
+                HorizontalDivider(color = c.divider)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("目标帧率", color = c.text, style = MaterialTheme.typography.titleSmall)
                     io.github.cardeck.app.ui.components.CardeckSegmentedControl(
                         options = listOf(30 to "30 fps（稳定省电）", 60 to "60 fps（高刷流畅）"),

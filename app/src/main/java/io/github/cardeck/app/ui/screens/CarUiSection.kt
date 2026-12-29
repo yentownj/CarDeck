@@ -121,22 +121,6 @@ internal fun CarUiSection() {
                             onSelect = CarUiSettings::updateDrivingMode,
                         )
                     }
-                    HorizontalDivider(color = c.divider)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("界面缩放", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("按屏幕分辨率自适应", color = c.muted, fontSize = 11.sp)
-                        }
-                        CardeckSegmentedControl(
-                            options = listOf(
-                                CarUiScale.COMPACT to "紧凑",
-                                CarUiScale.STANDARD to "标准",
-                                CarUiScale.LARGE to "放大",
-                            ),
-                            selected = CarUiSettings.uiScale,
-                            onSelect = CarUiSettings::updateUiScale,
-                        )
-                    }
                 }
             }
         }

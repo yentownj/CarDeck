@@ -152,19 +152,16 @@ internal fun CarPlayHomeContent(
     var gridPage by remember { mutableIntStateOf(0) }
     var projectedEntry by remember(receiver.session) { mutableStateOf<MusicApps.Entry?>(null) }
 
-    // Load installed apps once (refresh when entering App Grid).
+    // Load curated car-ready apps only (maps, music players, WeChat, supported video apps).
     var musicApps by remember { mutableStateOf<List<MusicApps.Entry>>(emptyList()) }
     var videoApps by remember { mutableStateOf<List<MusicApps.Entry>>(emptyList()) }
-    var customApps by remember { mutableStateOf<List<MusicApps.Entry>>(emptyList()) }
     var weChatRaw by remember { mutableStateOf<MusicApps.Entry?>(null) }
-    val selectedProjections = CarUiSettings.projectionPackages
-    LaunchedEffect(context, view == CarPlayView.GRID, selectedProjections) {
+    LaunchedEffect(context, view == CarPlayView.GRID) {
         val loaded = withContext(Dispatchers.IO) {
             listOf(
                 ProjectionApps.weChat(context),
                 MusicApps.installed(context),
                 ShortVideoApps.installed(context),
-                ProjectionApps.installed(context, selectedProjections),
             )
         }
         weChatRaw = loaded[0] as MusicApps.Entry?
@@ -172,12 +169,10 @@ internal fun CarPlayHomeContent(
         musicApps = loaded[1] as List<MusicApps.Entry>
         @Suppress("UNCHECKED_CAST")
         videoApps = loaded[2] as List<MusicApps.Entry>
-        @Suppress("UNCHECKED_CAST")
-        customApps = loaded[3] as List<MusicApps.Entry>
     }
 
-    val mediaApps = remember(musicApps, weChatRaw, videoApps, customApps, limits, dialer) {
-        (musicApps + listOfNotNull(weChatRaw) + videoApps + customApps)
+    val mediaApps = remember(musicApps, weChatRaw, videoApps, limits, dialer) {
+        (musicApps + listOfNotNull(weChatRaw) + videoApps)
             .filter { limits.allowsProjection(it.packageName, dialer) }
     }
     val idlePlayer = MusicApps.idlePlayer(musicApps.map { it.packageName }, selectedPlayer, CarUiSettings.defaultMusicPackage)
@@ -489,7 +484,7 @@ internal fun CarPlayHomeContent(
                         modifier = Modifier.fillMaxSize(),
                         musicListsAllowed = !limits.musicLists,
                         players = musicApps,
-                        candidates = videoApps + customApps,
+                        candidates = videoApps,
                         onBack = { view = CarPlayView.DASHBOARD },
                     )
                 }

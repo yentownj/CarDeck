@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.AlertDialog
@@ -70,7 +69,7 @@ import kotlinx.coroutines.withContext
  * controls have been removed.
  */
 @Composable
-internal fun CarUiSection(onOpenProjectionApps: () -> Unit = {}) {
+internal fun CarUiSection() {
     val context = LocalContext.current
     val c = cardeckUiColors()
     val loadedMaps by produceState<List<MapProvider>?>(null, context) {
@@ -192,15 +191,6 @@ internal fun CarUiSection(onOpenProjectionApps: () -> Unit = {}) {
                         },
                     )
                 }
-
-                CardeckRowDivider()
-                CardeckGroupedRow(
-                    icon = Icons.Rounded.Apps,
-                    iconBg = Color(0xFF30D158),
-                    title = "自定义投屏应用",
-                    subtitle = stringResource(R.string.phone_selected_apps_count, CarUiSettings.projectionPackages.size),
-                    onClick = onOpenProjectionApps,
-                )
 
                 CardeckRowDivider(insetStart = 14.dp)
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {

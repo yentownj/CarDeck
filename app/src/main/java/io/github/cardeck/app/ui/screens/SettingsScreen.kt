@@ -99,7 +99,6 @@ fun MyCarTab(
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var electricProfile by rememberSaveable { mutableStateOf<String?>(null) }
     var showCarUi by rememberSaveable { mutableStateOf(false) }
-    var showProjectionApps by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = showPicker || electricProfile != null || showCarUi) {
         when {
@@ -127,12 +126,9 @@ fun MyCarTab(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    CarUiSection(onOpenProjectionApps = { showProjectionApps = true })
+                    CarUiSection()
                     VoiceAssistantSettingsSection()
                     Spacer(Modifier.height(12.dp + LocalFloatingNavBarClearance.current))
-                }
-                if (showProjectionApps) {
-                    ProjectionAppsDialog { showProjectionApps = false }
                 }
             }
 

@@ -96,14 +96,22 @@ fun AboutScreen(modifier: Modifier = Modifier) {
             Box(
                 Modifier.size(76.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF0D213D), Color(0xFF153864))))
-                    .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(22.dp)),
+                    .background(
+                        Brush.linearGradient(
+                            colorStops = arrayOf(
+                                0f to Color(0xFF1E9BFF),
+                                0.55f to Color(0xFF0A66FF),
+                                1f to Color(0xFF08245E),
+                            ),
+                        ),
+                    )
+                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(22.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
                     painter = painterResource(R.drawable.ic_cardeck_fg),
                     contentDescription = "CarDeck",
-                    modifier = Modifier.fillMaxSize().scale(1.22f),
+                    modifier = Modifier.fillMaxSize().scale(1.28f),
                 )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

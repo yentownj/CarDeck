@@ -288,6 +288,20 @@ internal fun CarPlayHomeContent(
         }
     }
 
+    // Keep AMap in clean MAP_PREVIEW mode on the split Dashboard card and full interactive UCAR
+    // mode in Fullscreen Map, matching authentic Apple CarPlay behavior.
+    LaunchedEffect(view) {
+        when (view) {
+            CarPlayView.DASHBOARD -> MapPreview.setCarPlayDashboardPreview(true)
+            CarPlayView.MAP -> MapPreview.setCarPlayDashboardPreview(false)
+            else -> Unit
+        }
+    }
+    DisposableEffect(Unit) {
+        MapPreview.setCarPlayDashboardPreview(view == CarPlayView.DASHBOARD)
+        onDispose { MapPreview.clearCarPlayDashboardPreview() }
+    }
+
     fun openFullscreenApp(entry: MusicApps.Entry) {
         if (ShortVideoApps.isSupported(entry.packageName)) {
             MusicBridge.pauseForShortVideo()
@@ -300,17 +314,27 @@ internal fun CarPlayHomeContent(
 
     fun openMapFullscreen() {
         projectedEntry = null
+        MapPreview.setCarPlayDashboardPreview(false)
         view = CarPlayView.MAP
     }
 
-    fun toggleHomeGrid() {
+    fun returnToDashboard() {
         projectedEntry = null
-        view = if (view == CarPlayView.DASHBOARD) CarPlayView.GRID else CarPlayView.DASHBOARD
+        MapPreview.setCarPlayDashboardPreview(true)
+        view = CarPlayView.DASHBOARD
+    }
+
+    fun toggleHomeGrid() {
+        if (view == CarPlayView.DASHBOARD) {
+            projectedEntry = null
+            view = CarPlayView.GRID
+        } else {
+            returnToDashboard()
+        }
     }
 
     BackHandler(enabled = view != CarPlayView.DASHBOARD) {
-        projectedEntry = null
-        view = CarPlayView.DASHBOARD
+        returnToDashboard()
     }
 
     fun bounds(rect: DisplayRect): Modifier = with(density) {
@@ -504,8 +528,8 @@ internal fun CarPlayHomeContent(
                 musicIcon = musicIcon,
                 phoneIcon = phoneIcon,
                 onTapMap = {
-                    projectedEntry = null
-                    view = if (view == CarPlayView.MAP) CarPlayView.DASHBOARD else CarPlayView.MAP
+                    if (view == CarPlayView.MAP) returnToDashboard()
+                    else openMapFullscreen()
                 },
                 onTapMusic = {
                     val target = musicApp

@@ -182,6 +182,42 @@ object MapPreview {
     @Volatile private var carMode = false
     // Layout last applied to the activity. ProjectionOutput.mode tracks the actual surface.
     private var presentation: MapPresentation? = null
+    // True only while CarPlayHome is showing the split Dashboard card so AMap uses MAP_PREVIEW
+    // (clean live map with no search/toolbar clutter). Fullscreen Map switches back to UCAR.
+    @Volatile private var carPlayDashboardPreview = false
+
+    private fun resolveAmapLayout(provider: MapProvider, nextPresentation: MapPresentation): MapPresentation =
+        if (provider == MapProvider.AMAP && nextPresentation == MapPresentation.CARD && carPlayDashboardPreview) {
+            MapPresentation.CARD
+        } else {
+            nextPresentation.nativeLayout(provider)
+        }
+
+    internal fun setCarPlayDashboardPreview(preview: Boolean) {
+        if (carPlayDashboardPreview == preview) return
+        carPlayDashboardPreview = preview
+        scope.launch {
+            lock.withLock {
+                val id = displayId
+                if (id <= 0 || stopped || fullscreen || !carMode || activeProvider != MapProvider.AMAP) return@withLock
+                val layout = if (preview) MapPresentation.CARD else MapPresentation.FULLSCREEN
+                if (presentation == layout) return@withLock
+                val binder = SpikeShell.userServiceBinder ?: return@withLock
+                presentation = null
+                cardBridge?.beginMapAttachment()
+                val ok = applyAmapLayout(id, layout) {
+                    displayId == id && !stopped && !fullscreen && carMode &&
+                        activeProvider == MapProvider.AMAP && SpikeShell.userServiceBinder === binder
+                }
+                presentation = if (ok) layout else null
+                CarDeckRepo.log("CARPLAY-MAP: switch layout=$layout ok=$ok display=$id")
+            }
+        }
+    }
+
+    internal fun clearCarPlayDashboardPreview() {
+        carPlayDashboardPreview = false
+    }
     private val cardTrace = MapCardFirstFrameTrace<MainScreenFirstFrame>()
     private val cardInput = MapCardInputState()
 
@@ -1032,7 +1068,7 @@ object MapPreview {
                     recordDeferredCardOutput(beganAt, probe)
                     return@withLock true
                 }
-                val layout = presentation ?: MapPresentation.CARD.nativeLayout(provider)
+                val layout = presentation ?: resolveAmapLayout(provider, MapPresentation.CARD)
                 val restarted = if (provider == MapProvider.AMAP) {
                     resumeAmapTask(id, layout, ::canRun)
                 } else {
@@ -1231,7 +1267,7 @@ object MapPreview {
         val provider = session.resolve(preferred, MapApps.installed(context))
             ?: throw CarUiTextError(CarUiText(R.string.car_map_install), context)
         checkMap(session === MapApps.launchSession && canStart?.invoke() != false) { CarUiText(R.string.car_map_recovery_cancelled) }
-        val layout = nextPresentation.nativeLayout(provider)
+        val layout = resolveAmapLayout(provider, nextPresentation)
         val canvas = CarUiCaster.plan
         val mapDpi = carPlayMapDpi(provider, canvas.densityDpi, canvas.height, mapDisplay.dpi.takeIf { activeProvider == provider })
         checkMap(recoveringProvider == null || recoveringProvider == provider && activeProvider == provider) { CarUiText(R.string.car_map_source_changed) }

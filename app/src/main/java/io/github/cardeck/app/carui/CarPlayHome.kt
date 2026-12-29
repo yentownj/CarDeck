@@ -305,7 +305,7 @@ internal fun CarPlayHomeContent(
 
     fun toggleHomeGrid() {
         projectedEntry = null
-        view = if (view == CarPlayView.GRID) CarPlayView.DASHBOARD else CarPlayView.GRID
+        view = if (view == CarPlayView.DASHBOARD) CarPlayView.GRID else CarPlayView.DASHBOARD
     }
 
     BackHandler(enabled = view != CarPlayView.DASHBOARD) {
@@ -364,35 +364,15 @@ internal fun CarPlayHomeContent(
                 MapCard(
                     modifier = Modifier.fillMaxSize(),
                     limited = limits.blockMapApp,
-                    interactive = mapVisible,
-                    // Use direct TextureView sizing (themed=false) so Dashboard <-> Fullscreen Map
-                    // resizes edge-to-edge instead of letterboxing inside a locked split-card buffer.
+                    // Match real Apple CarPlay: Dashboard map card is a live preview that expands
+                    // to Fullscreen on tap so AMap's landscape search/route UI never gets crushed
+                    // inside a narrow split box. All map touch input happens in Fullscreen.
+                    interactive = view == CarPlayView.MAP,
                     themed = false,
                     visible = mapVisible,
                 )
-                // Place subtle expand/collapse icon button middle-right so it never collides
-                // with AMap's top-left back/search bar, top-right zoom, or bottom-right recenter.
-                if (mapVisible) {
-                    Box(
-                        Modifier.align(Alignment.CenterEnd)
-                            .padding(end = 10.dp)
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xAA0F172A))
-                            .border(0.75.dp, Color.White.copy(alpha = 0.28f), CircleShape)
-                            .clickable {
-                                if (view == CarPlayView.MAP) view = CarPlayView.DASHBOARD
-                                else openMapFullscreen()
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (view == CarPlayView.MAP) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
-                            contentDescription = if (view == CarPlayView.MAP) "返回分屏" else "全屏地图",
-                            tint = Color.White,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
+                if (view == CarPlayView.DASHBOARD) {
+                    Box(Modifier.fillMaxSize().clickable { openMapFullscreen() })
                 }
             }
 
@@ -418,6 +398,7 @@ internal fun CarPlayHomeContent(
                             dateText = dateText,
                             p = p,
                             modifier = Modifier.fillMaxWidth().weight(1f),
+                            onOpenMap = ::openMapFullscreen,
                             onQuickRoute = { dest ->
                                 Toast.makeText(context, "打开高德导航：$dest", Toast.LENGTH_SHORT).show()
                                 openMapFullscreen()
@@ -645,7 +626,7 @@ private fun CarPlayDock(
             )
         }
 
-        // Single bottom toggle (App Grid ⇄ Dashboard)
+        // Single bottom toggle: App Grid on Dashboard, Dashboard on all other views (authentic CarPlay)
         Box(
             Modifier.size(48.dp)
                 .clip(RoundedCornerShape(14.dp))
@@ -654,8 +635,8 @@ private fun CarPlayDock(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = if (currentView == CarPlayView.GRID) Icons.Rounded.Dashboard else Icons.Rounded.Apps,
-                contentDescription = if (currentView == CarPlayView.GRID) "仪表盘" else "应用九宫格",
+                imageVector = if (currentView == CarPlayView.DASHBOARD) Icons.Rounded.Apps else Icons.Rounded.Dashboard,
+                contentDescription = if (currentView == CarPlayView.DASHBOARD) "应用九宫格" else "返回仪表盘",
                 tint = p.ink,
                 modifier = Modifier.size(26.dp),
             )
@@ -768,6 +749,7 @@ private fun CarPlayIdleCard(
     dateText: String,
     p: CarPlayPalette,
     modifier: Modifier,
+    onOpenMap: () -> Unit,
     onQuickRoute: (String) -> Unit,
 ) {
     Column(
@@ -784,16 +766,22 @@ private fun CarPlayIdleCard(
                 Spacer(Modifier.height(4.dp))
                 Text(dateText, color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
-            Text(
-                "CarPlay 就绪",
-                color = p.green,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(p.green.copy(alpha = 0.14f))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-            )
+            Row(
+                Modifier.clip(RoundedCornerShape(99.dp))
+                    .background(p.blue.copy(alpha = 0.14f))
+                    .clickable(onClick = onOpenMap)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(Icons.Rounded.OpenInFull, null, tint = p.blue, modifier = Modifier.size(13.dp))
+                Text(
+                    "全屏地图",
+                    color = p.blue,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf("回家" to Icons.Rounded.Home, "去公司" to Icons.Rounded.Work).forEach { (label, icon) ->

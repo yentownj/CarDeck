@@ -607,11 +607,11 @@ object MapPreview {
         SpikeShell.releaseReservedDisplay(pending.id, pending.owner)
     }
 
-    /** Scale AMap smoothly (~520dp vertical at 720p -> 221dpi) so map chrome matches CarPlay cards. */
+    /** Scale AMap smoothly (~640dp vertical at 720p -> 180dpi) so landscape UCar search/routes fit cleanly. */
     private fun carPlayMapDpi(provider: MapProvider, defaultDpi: Int, canvasHeight: Int, liveDpi: Int? = null): Int {
         if (provider != MapProvider.AMAP) return provider.projectionDensityDpi(defaultDpi, canvasHeight, liveDpi)
         if (liveDpi != null && liveDpi > 0) return liveDpi
-        return if (canvasHeight > 0) (canvasHeight * 160L / 520).coerceIn(120L, 240L).toInt() else 210
+        return if (canvasHeight > 0) (canvasHeight * 160L / 640).coerceIn(120L, 220L).toInt() else 180
     }
 
     internal suspend fun desktopClockDisplay(ticket: Long, owner: IBinder): Int? = lock.withLock {

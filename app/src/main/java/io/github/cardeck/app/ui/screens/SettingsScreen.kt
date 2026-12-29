@@ -69,7 +69,6 @@ import io.github.cardeck.app.update.UpdateCenter
 
 private enum class SettingsPage(@androidx.annotation.StringRes val title: Int) {
     Main(R.string.phone_settings),
-    Display(R.string.phone_display_and_sound),
     Permissions(R.string.phone_permissions_and_background),
     Advanced(R.string.phone_advanced_settings),
     Diagnostics(R.string.phone_diagnostics),
@@ -99,12 +98,14 @@ fun MyCarTab(
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var electricProfile by rememberSaveable { mutableStateOf<String?>(null) }
     var showCarUi by rememberSaveable { mutableStateOf(false) }
+    var showCarAudio by rememberSaveable { mutableStateOf(false) }
 
-    BackHandler(enabled = showPicker || electricProfile != null || showCarUi) {
+    BackHandler(enabled = showPicker || electricProfile != null || showCarUi || showCarAudio) {
         when {
             electricProfile != null -> electricProfile = null
             showPicker -> showPicker = false
             showCarUi -> showCarUi = false
+            showCarAudio -> showCarAudio = false
         }
     }
 
@@ -121,13 +122,26 @@ fun MyCarTab(
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
         when {
             showCarUi -> {
-                CardeckSubHeader("车机界面偏好", onBack = { showCarUi = false })
+                CardeckSubHeader("车机显示与偏好", onBack = { showCarUi = false })
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     CarUiSection()
+                    ResolutionSection()
+                    ScreenResourceSection()
                     VoiceAssistantSettingsSection()
+                    Spacer(Modifier.height(12.dp + LocalFloatingNavBarClearance.current))
+                }
+            }
+
+            showCarAudio -> {
+                CardeckSubHeader("车机音频", onBack = { showCarAudio = false })
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    AudioSection()
                     Spacer(Modifier.height(12.dp + LocalFloatingNavBarClearance.current))
                 }
             }
@@ -176,14 +190,22 @@ fun MyCarTab(
                     }
 
                     Column {
-                        CardeckSectionTitle("体验偏好")
+                        CardeckSectionTitle("车机体验")
                         CardeckGroupCard {
                             CardeckGroupedRow(
                                 icon = Icons.Rounded.Apps,
                                 iconBg = c.green,
-                                title = "车机界面偏好",
-                                subtitle = "CarPlay 布局 · 默认应用 · 缩放",
+                                title = "车机显示与偏好",
+                                subtitle = "布局 · 分辨率 · 帧率 · 应用显示",
                                 onClick = { showCarUi = true },
+                            )
+                            CardeckRowDivider()
+                            CardeckGroupedRow(
+                                icon = Icons.Rounded.Tune,
+                                iconBg = Color(0xFFFF375F),
+                                title = "车机音频",
+                                subtitle = "音频格式 · 独立导航通道 · 铃声",
+                                onClick = { showCarAudio = true },
                             )
                         }
                     }
@@ -243,16 +265,6 @@ fun SettingsScreen(
                 ) {
                     when (page) {
                         SettingsPage.Main -> {
-                            CardeckGroupCard {
-                                CardeckGroupedRow(
-                                    icon = Icons.Rounded.Tune,
-                                    iconBg = Color(0xFFFF375F),
-                                    title = "显示与声音",
-                                    subtitle = "分辨率 · 帧率 · 音频通道",
-                                    onClick = { open(SettingsPage.Display) },
-                                )
-                            }
-
                             CardeckGroupCard {
                                 CardeckGroupedRow(
                                     icon = Icons.Rounded.Shield,
@@ -320,12 +332,6 @@ fun SettingsScreen(
                                     )
                                 }
                             }
-                        }
-
-                        SettingsPage.Display -> {
-                            ResolutionSection()
-                            AudioSection()
-                            ScreenResourceSection()
                         }
 
                         SettingsPage.Permissions -> {

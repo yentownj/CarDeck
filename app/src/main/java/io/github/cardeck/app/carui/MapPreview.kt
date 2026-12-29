@@ -607,13 +607,20 @@ object MapPreview {
         SpikeShell.releaseReservedDisplay(pending.id, pending.owner)
     }
 
+    /** Scale AMap smoothly (~520dp vertical at 720p -> 221dpi) so map chrome matches CarPlay cards. */
+    private fun carPlayMapDpi(provider: MapProvider, defaultDpi: Int, canvasHeight: Int, liveDpi: Int? = null): Int {
+        if (provider != MapProvider.AMAP) return provider.projectionDensityDpi(defaultDpi, canvasHeight, liveDpi)
+        if (liveDpi != null && liveDpi > 0) return liveDpi
+        return if (canvasHeight > 0) (canvasHeight * 160L / 520).coerceIn(120L, 240L).toInt() else 210
+    }
+
     internal suspend fun desktopClockDisplay(ticket: Long, owner: IBinder): Int? = lock.withLock {
         if (ticket != mapDisplay.ticket || SpikeShell.userServiceBinder !== owner) return@withLock null
         discardReservation()
         if (displayId > 0) return@withLock displayId.takeIf { mapDisplay.owner === owner && mapDisplay.isolated }
         val provider = appContext?.let { MapApps.selected(it) } ?: return@withLock null
         val plan = CarUiCaster.plan
-        val dpi = provider.projectionDensityDpi(plan.densityDpi, plan.height)
+        val dpi = carPlayMapDpi(provider, plan.densityDpi, plan.height)
         val safe = CarDisplayLayout.contentBounds(plan.width, plan.height)
         val pack = CarUiCaster.activeDesktop.pack
         val density = desktopDensity(plan.width, plan.height, plan.densityDpi / 160f, safe, pack)
@@ -1226,7 +1233,7 @@ object MapPreview {
         checkMap(session === MapApps.launchSession && canStart?.invoke() != false) { CarUiText(R.string.car_map_recovery_cancelled) }
         val layout = nextPresentation.nativeLayout(provider)
         val canvas = CarUiCaster.plan
-        val mapDpi = provider.projectionDensityDpi(canvas.densityDpi, canvas.height, mapDisplay.dpi.takeIf { activeProvider == provider })
+        val mapDpi = carPlayMapDpi(provider, canvas.densityDpi, canvas.height, mapDisplay.dpi.takeIf { activeProvider == provider })
         checkMap(recoveringProvider == null || recoveringProvider == provider && activeProvider == provider) { CarUiText(R.string.car_map_source_changed) }
         if (activeProvider != null && activeProvider != provider) {
             releaseMapTask(terminateProvider = !(activeProvider == MapProvider.AMAP && provider == MapProvider.AMAP_AUTO))
@@ -1312,7 +1319,7 @@ object MapPreview {
         }
         checkMap(canStart?.invoke() != false) { CarUiText(R.string.car_map_recovery_cancelled) }
         // Auto-cruise belongs to the map app's own projection settings.
-        val newDpi = provider.projectionDensityDpi(canvas.densityDpi, canvas.height)
+        val newDpi = carPlayMapDpi(provider, canvas.densityDpi, canvas.height)
         if (provider == MapProvider.AMAP_AUTO || preferred == MapProvider.AMAP_AUTO || provider == MapProvider.BAIDU) {
             // Auto can fail after drawing into the same surface the phone fallback will reuse.
             cardBridge?.retireClusterSource()
@@ -1609,7 +1616,7 @@ private class MapViewport(val map: MapTextureView) : android.widget.FrameLayout(
 
 @Composable
 internal fun MapPreviewView(modifier: Modifier, themed: Boolean, interactive: Boolean,
-    desktopSession: MapLaunchSession) {
+    desktopSession: MapLaunchSession, visible: Boolean = true) {
     val description = carString(R.string.car_navigation)
     AndroidView(modifier = modifier, factory = { context ->
         MapPreview.init(context)
@@ -1655,9 +1662,13 @@ internal fun MapPreviewView(modifier: Modifier, themed: Boolean, interactive: Bo
         if (themed) MapViewport(map) else map
     }, update = { host ->
         val map = if (host is MapViewport) host.map else host as MapTextureView
+        // Keep SurfaceTexture alive while INVISIBLE so switching to App Grid / Apps / Settings
+        // hides the live map immediately without triggering a cold map reload on return.
+        host.visibility = if (visible) android.view.View.VISIBLE else android.view.View.INVISIBLE
+        val allowTouch = visible && interactive
         // A cancelled divider drag can leave the same texture in place.
-        if (map.isEnabled && !interactive) map.cancelTouches()
-        map.isEnabled = interactive
+        if (map.isEnabled && !allowTouch) map.cancelTouches()
+        map.isEnabled = allowTouch
         map.contentDescription = description
     })
 }

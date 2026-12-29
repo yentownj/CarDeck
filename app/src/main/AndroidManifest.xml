@@ -177,6 +177,26 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|locale|layoutDirection"
             android:theme="@style/Theme.CarDeck" />
 
+        <!-- Z Flip7 合盖外屏纯黑导航 HUD：使用独立 taskAffinity + showWhenLocked 才能压过 One UI 外屏锁屏 -->
+        <activity
+            android:name=".autowake.CoverScreenHudActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:taskAffinity=".coverhud"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|locale|layoutDirection"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+            <meta-data
+                android:name="com.samsung.android.activity.showWhenLocked"
+                android:value="true" />
+            <meta-data
+                android:name="com.samsung.android.sdk.multiwindow.enable"
+                android:value="true" />
+        </activity>
+
         <!-- P1：音乐卡片的数据源。需要用户在系统设置里授予「通知使用权」。 -->
         <service
             android:name=".iap2.Iap2InCallService"

@@ -60,7 +60,7 @@ internal class DirectCarHome(private val surface: Surface, @Volatile private var
     private val owners = CarHomePresentation.Owners()
     private var host: SurfaceControlViewHost? = null
     private var home: CarHomeWindow? = null
-    private val scene = RenderNode("HyperCar desktop")
+    private val scene = RenderNode("CarDeck desktop")
     private val renderer = HardwareRenderer()
 
     private fun hostContext(app: Context, clock: Display, width: Int, height: Int, dpi: Int): Context {

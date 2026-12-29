@@ -289,6 +289,9 @@ fun SettingsScreen(
         }
 
         key(page) {
+            if (page == SettingsPage.About) {
+                AboutScreen(Modifier.weight(1f))
+            } else {
             Column(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -444,7 +447,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    SettingsPage.About -> AboutScreen()
+                    SettingsPage.About -> Unit
 
                     SettingsPage.Developer -> GlassPanel(contentPadding = PaddingValues(16.dp)) {
                         Text(
@@ -455,6 +458,7 @@ fun SettingsScreen(
                     }
                 }
                 Spacer(Modifier.height(10.dp + LocalFloatingNavBarClearance.current))
+            }
             }
         }
     }

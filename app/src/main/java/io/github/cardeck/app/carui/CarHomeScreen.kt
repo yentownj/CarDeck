@@ -1154,7 +1154,7 @@ private fun mapReadyForBadge(): Boolean {
 
 @Composable
 internal fun MapCard(modifier: Modifier, limited: Boolean, interactive: Boolean, themed: Boolean,
-    controls: DisplayRect? = null) {
+    controls: DisplayRect? = null, visible: Boolean = true) {
     val receiver by CarReceiverUi.state.collectAsStateWithLifecycle()
     val status by MapPreview.status.collectAsStateWithLifecycle()
     val provider by MapPreview.projectedProvider.collectAsStateWithLifecycle()
@@ -1168,7 +1168,9 @@ internal fun MapCard(modifier: Modifier, limited: Boolean, interactive: Boolean,
         val session = MapApps.launchSessions.collectAsStateWithLifecycle().value
         key(session, themed) {
             MapPreviewView(Modifier.fillMaxSize(), themed = themed,
-                desktopSession = session, interactive = interactive && !limited && !pausedForLock && cardRetry == null)
+                desktopSession = session,
+                interactive = interactive && !limited && !pausedForLock && cardRetry == null,
+                visible = visible)
         }
         if (pausedForLock) {
             Box(Modifier.fillMaxSize().background(Color(0xFF1B2637)))

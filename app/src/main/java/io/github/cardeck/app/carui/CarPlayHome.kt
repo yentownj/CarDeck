@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -103,20 +105,20 @@ private fun carPlayPalette(dark: Boolean) = if (dark) CarPlayPalette(
     navEnd = Color(0xFF112236),
 ) else CarPlayPalette(
     dark = false,
-    bgTop = Color(0xFFD8E6F8),
-    bgBottom = Color(0xFFE8EEF5),
-    dock = Color(0xE0F6F8FC),
-    card = Color(0xE6FFFFFF),
+    bgTop = Color(0xFFCCD9EA),
+    bgBottom = Color(0xFFDDE5EF),
+    dock = Color(0xF0F4F6FA),
+    card = Color(0xF5FFFFFF),
     cardSolid = Color(0xFFFFFFFF),
-    border = Color(0x170F172A),
-    ink = Color(0xFF111827),
-    muted = Color(0xFF64748B),
-    pill = Color(0x100F172A),
+    border = Color(0x220F172A),
+    ink = Color(0xFF0F172A),
+    muted = Color(0xFF475569),
+    pill = Color(0x160F172A),
     blue = Color(0xFF007AFF),
-    green = Color(0xFF16A34A),
-    red = Color(0xFFEF4444),
+    green = Color(0xFF15803D),
+    red = Color(0xFFDC2626),
     navStart = Color(0xFF0D74E7),
-    navEnd = Color(0xFF0757B8),
+    navEnd = Color(0xFF064EA3),
 )
 
 private val CpClockFmt = DateTimeFormatter.ofPattern("HH:mm")
@@ -320,9 +322,12 @@ internal fun CarPlayHomeContent(
     }
 
     val mapVisible = view == CarPlayView.DASHBOARD || view == CarPlayView.MAP
-    val pad = 12.dp
-    val gap = 12.dp
-    val dockWidth = 78.dp
+    // Reference 820×460dp (authentic Apple CarPlay density on 9-inch 1280×720 head units -> ~1.56×).
+    val uiScale = (minOf(safe.width / 820f, safe.height / 460f) / density.density).coerceIn(0.85f, 2.2f)
+    val scaledDensity = remember(density, uiScale) { Density(density.density * uiScale, fontScale = 1f) }
+    val pad = 10.dp
+    val gap = 10.dp
+    val dockWidth = 74.dp
 
     Box(
         Modifier.fillMaxSize().background(Color.Black),
@@ -338,35 +343,42 @@ internal fun CarPlayHomeContent(
             ),
         )
 
-        // Safe content area
-        BoxWithConstraints(bounds(safe).padding(pad)) {
+        // Safe content area positioned in raw pixels, with scaled CarPlay density inside.
+        Box(bounds(safe)) {
+            CompositionLocalProvider(LocalDensity provides scaledDensity) {
+            BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
             val contentW = maxWidth - dockWidth - gap
             val contentH = maxHeight
             val mapCardW = if (view == CarPlayView.MAP) contentW else (contentW - gap) * 0.60f
             val contentStartX = if (dockOnRight) 0.dp else dockWidth + gap
             val dockStartX = if (dockOnRight) contentW + gap else 0.dp
 
-            // ---- Persistent Map Layer (never destroyed on view switches) ----
+            // ---- Persistent Map Layer (hidden via INVISIBLE/alpha=0 on non-map views to avoid reload) ----
             Box(
                 Modifier.absoluteOffset(x = contentStartX, y = 0.dp)
                     .size(width = mapCardW, height = contentH)
+                    .graphicsLayer { alpha = if (mapVisible) 1f else 0f }
                     .zIndex(if (mapVisible) 1f else -1f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .border(0.75.dp, p.border, RoundedCornerShape(24.dp)),
+                    .clip(RoundedCornerShape(20.dp))
+                    .border(0.75.dp, p.border, RoundedCornerShape(20.dp)),
             ) {
                 MapCard(
                     modifier = Modifier.fillMaxSize(),
                     limited = limits.blockMapApp,
                     interactive = mapVisible,
-                    themed = true,
+                    // Use direct TextureView sizing (themed=false) so Dashboard <-> Fullscreen Map
+                    // resizes edge-to-edge instead of letterboxing inside a locked split-card buffer.
+                    themed = false,
+                    visible = mapVisible,
                 )
                 if (view == CarPlayView.DASHBOARD) {
                     // Compact pill to expand map fullscreen without blocking panning inside the card.
                     Box(
                         Modifier.align(Alignment.TopStart)
-                            .padding(12.dp)
+                            .padding(10.dp)
                             .clip(RoundedCornerShape(99.dp))
-                            .background(Color(0x88000000))
+                            .background(Color(0x99000000))
+                            .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(99.dp))
                             .clickable { openMapFullscreen() }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
@@ -378,12 +390,21 @@ internal fun CarPlayHomeContent(
                         )
                     }
                 } else if (view == CarPlayView.MAP) {
-                    // Floating bottom-left ETA pill while navigating fullscreen.
-                    cue?.takeIf { it.state == 1 }?.let { activeCue ->
-                        CarPlayFullscreenEtaBar(
-                            cue = activeCue,
-                            p = p,
-                            modifier = Modifier.align(Alignment.BottomStart).padding(14.dp),
+                    // Avoid overlapping AMap's own bottom ETA bar; put a clean return pill top-left.
+                    Box(
+                        Modifier.align(Alignment.TopStart)
+                            .padding(10.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(Color(0x99000000))
+                            .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(99.dp))
+                            .clickable { view = CarPlayView.DASHBOARD }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            "返回仪表盘",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                         )
                     }
                 }
@@ -531,6 +552,8 @@ internal fun CarPlayHomeContent(
                     .size(width = dockWidth, height = contentH)
                     .zIndex(5f),
             )
+            }
+            }
         }
     }
 }
@@ -554,35 +577,35 @@ private fun CarPlayDock(
 ) {
     Column(
         modifier
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(p.dock)
-            .border(0.75.dp, p.border, RoundedCornerShape(22.dp))
+            .border(0.75.dp, p.border, RoundedCornerShape(20.dp))
             .padding(vertical = 12.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         // Status header
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(timeText, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Spacer(Modifier.height(4.dp))
+            Text(timeText, color = p.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Spacer(Modifier.height(5.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 // Compact 4-bar signal
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(1.5.dp)) {
                     val available = signal != DockSignal.Unavailable
                     val bars = if (available) signal.level.coerceIn(0, 4) else 3
-                    val alpha = if (available) 0.9f else 0.35f
-                    listOf(4, 6, 8, 10).forEachIndexed { i, h ->
+                    val alpha = if (available) 0.92f else 0.42f
+                    listOf(4, 6, 8, 11).forEachIndexed { i, h ->
                         Box(
                             Modifier.size(width = 2.5.dp, height = h.dp)
                                 .clip(RoundedCornerShape(99.dp))
-                                .background(p.ink.copy(alpha = if (i < bars) alpha else 0.18f)),
+                                .background(p.ink.copy(alpha = if (i < bars) alpha else 0.22f)),
                         )
                     }
                 }
                 // Battery capsule
                 Box(
-                    Modifier.size(width = 18.dp, height = 9.dp)
-                        .border(1.dp, p.ink.copy(alpha = 0.7f), RoundedCornerShape(2.5.dp))
+                    Modifier.size(width = 20.dp, height = 10.dp)
+                        .border(1.dp, p.ink.copy(alpha = 0.78f), RoundedCornerShape(2.5.dp))
                         .padding(1.5.dp),
                 ) {
                     Box(
@@ -596,7 +619,7 @@ private fun CarPlayDock(
         }
 
         // 3 pinned CarPlay app icons
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             CarPlayDockIcon(
                 bitmap = mapIcon,
                 fallback = Icons.Rounded.Navigation,
@@ -676,38 +699,38 @@ private fun CarPlayNavCard(cue: NavigationCue, p: CarPlayPalette, modifier: Modi
     val resources = carStringResources()
     val strings = remember(resources) { StatusStrings(resources::getString) }
     val localized = remember(cue, strings) { cue.withDisplayInstruction(strings) }
-    val arrow = cpManeuverArrow(cue.maneuver)
+    val arrowIcon = cpManeuverIcon(cue.maneuver)
     val trip = cpFormatTrip(cue)
 
     Column(
         modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(Brush.linearGradient(listOf(p.navStart, p.navEnd)))
-            .border(0.75.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
+            .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
-                Modifier.size(54.dp)
+                Modifier.size(58.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White.copy(alpha = 0.16f)),
+                    .background(Color.White.copy(alpha = 0.20f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(arrow, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Icon(arrowIcon, null, tint = Color.White, modifier = Modifier.size(36.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(
                     cue.distanceMeters?.let(::cpFormatDistance).orEmpty().ifBlank { "行驶中" },
                     color = Color.White,
-                    fontSize = 27.sp,
+                    fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
                 Text(
                     localized.instruction.ifBlank { localized.nextRoad }.ifBlank { "沿当前道路行驶" },
-                    color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 14.sp,
+                    color = Color.White.copy(alpha = 0.94f),
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -719,12 +742,12 @@ private fun CarPlayNavCard(cue: NavigationCue, p: CarPlayPalette, modifier: Modi
                             Text(
                                 cpLaneSymbol(lane.foregroundDirection ?: lane.direction),
                                 color = if (lane.recommended) Color(0xFF5FF086) else Color.White.copy(alpha = 0.35f),
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
                                     .background(if (lane.recommended) Color(0x3830D158) else Color.White.copy(alpha = 0.08f))
-                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
                     }
@@ -732,8 +755,8 @@ private fun CarPlayNavCard(cue: NavigationCue, p: CarPlayPalette, modifier: Modi
             }
         }
         if (trip.isNotBlank()) {
-            Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.15f)))
-            Text(trip, color = Color(0xFFBAE6FD), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Box(Modifier.fillMaxWidth().height(0.75.dp).background(Color.White.copy(alpha = 0.18f)))
+            Text(trip, color = Color(0xFFBAE6FD), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
@@ -748,39 +771,44 @@ private fun CarPlayIdleCard(
 ) {
     Column(
         modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(p.card)
-            .border(0.75.dp, p.border, RoundedCornerShape(24.dp))
-            .padding(16.dp),
+            .border(0.75.dp, p.border, RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
             Column {
-                Text(timeText, color = p.ink, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
-                Spacer(Modifier.height(2.dp))
-                Text(dateText, color = p.muted, fontSize = 12.sp)
+                Text(timeText, color = p.ink, fontSize = 42.sp, fontWeight = FontWeight.SemiBold, lineHeight = 44.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(dateText, color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
             Text(
                 "CarPlay 就绪",
                 color = p.green,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(p.pill).padding(horizontal = 8.dp, vertical = 4.dp),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(p.green.copy(alpha = 0.14f))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
             )
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf("回家" to Icons.Rounded.Home, "去公司" to Icons.Rounded.Work).forEach { (label, icon) ->
                 Row(
                     Modifier.weight(1f)
+                        .height(46.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(p.pill)
                         .clickable { onQuickRoute(label) }
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(icon, null, tint = p.blue, modifier = Modifier.size(16.dp))
-                    Text(label, color = p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Icon(icon, null, tint = p.blue, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text(label, color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }
@@ -804,10 +832,10 @@ private fun CarPlayMusicCard(
     }
     Column(
         modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(p.card)
-            .border(0.75.dp, p.border, RoundedCornerShape(24.dp))
-            .padding(16.dp),
+            .border(0.75.dp, p.border, RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
@@ -816,8 +844,8 @@ private fun CarPlayMusicCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
-                Modifier.size(54.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                Modifier.size(68.dp)
+                    .clip(RoundedCornerShape(15.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFFF97316), Color(0xFFDB2777)))),
                 contentAlignment = Alignment.Center,
             ) {
@@ -825,54 +853,55 @@ private fun CarPlayMusicCard(
                 if (art != null && !art.isRecycled) {
                     Image(art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 } else {
-                    Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(26.dp))
+                    Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(32.dp))
                 }
             }
             Column(Modifier.weight(1f)) {
                 Text(
                     music.title.ifBlank { "未在播放" },
                     color = p.ink,
-                    fontSize = 16.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(Modifier.height(2.dp))
                 Text(
                     if (music.artist.isNotBlank()) "${music.artist} · $musicLabel" else musicLabel,
                     color = p.muted,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(6.dp))
-                Box(Modifier.fillMaxWidth().height(3.5.dp).clip(RoundedCornerShape(99.dp)).background(p.pill)) {
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().height(4.5.dp).clip(RoundedCornerShape(99.dp)).background(p.pill)) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(progress).clip(RoundedCornerShape(99.dp)).background(p.blue))
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(44.dp).clip(CircleShape).background(p.pill).clickable { MusicBridge.previous() },
+                Modifier.size(46.dp).clip(CircleShape).background(p.pill).clickable { MusicBridge.previous() },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.SkipPrevious, "上一首", tint = p.ink, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.SkipPrevious, "上一首", tint = p.ink, modifier = Modifier.size(26.dp))
             }
             Box(
-                Modifier.size(48.dp).clip(CircleShape).background(p.ink).clickable { MusicBridge.playPause() },
+                Modifier.size(54.dp).clip(CircleShape).background(p.ink).clickable { MusicBridge.playPause() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     if (music.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     if (music.playing) "暂停" else "播放",
                     tint = if (p.dark) Color(0xFF0B0E14) else Color.White,
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(30.dp),
                 )
             }
             Box(
-                Modifier.size(44.dp).clip(CircleShape).background(p.pill).clickable { MusicBridge.next() },
+                Modifier.size(46.dp).clip(CircleShape).background(p.pill).clickable { MusicBridge.next() },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.SkipNext, "下一首", tint = p.ink, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.SkipNext, "下一首", tint = p.ink, modifier = Modifier.size(26.dp))
             }
         }
     }
@@ -990,29 +1019,29 @@ private fun CarPlayAppGrid(
                         val item = slice.getOrNull(idx)
                         if (item != null) {
                             Column(
-                                Modifier.width(108.dp)
+                                Modifier.width(102.dp)
                                     .clip(RoundedCornerShape(18.dp))
                                     .clickable(onClick = item.onClick)
                                     .padding(vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Box(
-                                    Modifier.size(64.dp)
-                                        .clip(RoundedCornerShape(16.dp))
+                                    Modifier.size(68.dp)
+                                        .clip(RoundedCornerShape(17.dp))
                                         .background(Brush.linearGradient(listOf(item.colorTop, item.colorBottom))),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (item.bitmap != null && !item.bitmap.isRecycled) {
                                         Image(item.bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     } else {
-                                        Icon(item.icon, null, tint = Color.White, modifier = Modifier.size(32.dp))
+                                        Icon(item.icon, null, tint = Color.White, modifier = Modifier.size(34.dp))
                                     }
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     item.label,
                                     color = p.ink,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1020,7 +1049,7 @@ private fun CarPlayAppGrid(
                                 )
                             }
                         } else {
-                            Spacer(Modifier.width(108.dp))
+                            Spacer(Modifier.width(102.dp))
                         }
                     }
                 }
@@ -1065,11 +1094,21 @@ private fun cpFormatTrip(cue: NavigationCue): String {
     return parts.joinToString("  ·  ")
 }
 
-private fun cpManeuverArrow(maneuver: Int?): String = when (maneuver) {
-    1 -> "↰"; 2 -> "↱"; 3 -> "↑"; 4 -> "↶"; 6 -> "⟳"; 7 -> "⤴"
-    11 -> "▲"; 12 -> "⚑"; 13, 49 -> "↖"; 14, 50 -> "↗"; 19 -> "↺"
-    47 -> "↙"; 48 -> "↘"
-    else -> "↑"
+private fun cpManeuverIcon(maneuver: Int?): ImageVector = when (maneuver) {
+    1 -> Icons.Rounded.TurnLeft
+    2 -> Icons.Rounded.TurnRight
+    3 -> Icons.Rounded.Straight
+    4 -> Icons.Rounded.UTurnLeft
+    6 -> Icons.Rounded.RoundaboutRight
+    7 -> Icons.Rounded.Merge
+    11 -> Icons.Rounded.RoundaboutRight
+    12 -> Icons.Rounded.Flag
+    13, 49 -> Icons.Rounded.TurnSlightLeft
+    14, 50 -> Icons.Rounded.TurnSlightRight
+    19 -> Icons.Rounded.UTurnLeft
+    47 -> Icons.Rounded.TurnSharpLeft
+    48 -> Icons.Rounded.TurnSharpRight
+    else -> Icons.Rounded.Navigation
 }
 
 private fun cpLaneSymbol(action: Int): String = when (action) {

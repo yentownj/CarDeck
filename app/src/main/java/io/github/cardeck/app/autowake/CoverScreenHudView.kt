@@ -76,7 +76,7 @@ internal class CoverScreenHudView(
 
         val rootPadH = dp(18)
         val rootPadTop = dp(16)
-        val rootPadBottom = dp(58) // Clears Z Flip7 bottom-left dual camera rings
+        val rootPadBottom = dp(86) // Clears Z Flip7 bottom dual camera rings in both orientations
 
         hudContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -249,7 +249,7 @@ internal class CoverScreenHudView(
             ellipsize = TextUtils.TruncateAt.END
         }
         musicArtistText = TextView(context).apply {
-            text = "Honda HFT 音频通道"
+            text = "蓝牙音频通道"
             setTextColor(Color.parseColor("#64748B"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             maxLines = 1

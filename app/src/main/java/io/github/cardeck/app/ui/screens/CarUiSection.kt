@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.AlertDialog
@@ -51,7 +52,10 @@ import io.github.cardeck.app.carui.CarUiSettings
 import io.github.cardeck.app.carui.MapApps
 import io.github.cardeck.app.carui.MapProvider
 import io.github.cardeck.app.carui.MusicApps
+import io.github.cardeck.app.carui.ProjectionApps
+import io.github.cardeck.app.carui.ShortVideoApps
 import io.github.cardeck.app.carui.VideoAudioPreference
+import io.github.cardeck.app.ui.components.GlassSwitch
 import io.github.cardeck.app.ui.components.CardeckGroupCard
 import io.github.cardeck.app.ui.components.CardeckGroupedRow
 import io.github.cardeck.app.ui.components.CardeckRowDivider
@@ -77,6 +81,11 @@ internal fun CarUiSection() {
     }
     val loadedMusicApps by produceState<List<MusicApps.Entry>?>(null, context) {
         value = withContext(Dispatchers.IO) { MusicApps.installed(context) }
+    }
+    val loadedCuratedExtras by produceState<List<MusicApps.Entry>>(emptyList(), context) {
+        value = withContext(Dispatchers.IO) {
+            listOfNotNull(ProjectionApps.weChat(context)) + ShortVideoApps.installed(context)
+        }
     }
     val maps = loadedMaps.orEmpty()
     val selectedMap = MapApps.resolve(CarUiSettings.savedMap, maps)
@@ -192,6 +201,62 @@ internal fun CarUiSection() {
                     )
                 }
 
+                CardeckRowDivider()
+                var managingApps by rememberSaveable { mutableStateOf(false) }
+                val curatedApps = remember(maps, musicApps, loadedCuratedExtras, selectedMap) {
+                    buildList {
+                        maps.forEach { provider ->
+                            add(
+                                CuratedCarApp(
+                                    packageName = provider.packageName,
+                                    label = "",
+                                    labelRes = provider.labelRes,
+                                    category = "导航",
+                                    icon = MusicApps.iconFor(context, provider.packageName),
+                                    lockedVisible = provider == selectedMap,
+                                ),
+                            )
+                        }
+                        musicApps.forEach { app ->
+                            add(
+                                CuratedCarApp(
+                                    packageName = app.packageName,
+                                    label = app.label,
+                                    category = "音乐",
+                                    icon = app.icon,
+                                ),
+                            )
+                        }
+                        loadedCuratedExtras.forEach { app ->
+                            add(
+                                CuratedCarApp(
+                                    packageName = app.packageName,
+                                    label = app.label,
+                                    category = if (app.packageName == ProjectionApps.WECHAT_PACKAGE) "通讯" else "影音",
+                                    icon = app.icon,
+                                ),
+                            )
+                        }
+                    }.distinctBy { it.packageName }
+                }
+                val hiddenApps = CarUiSettings.hiddenCarApps
+                val shownCount = curatedApps.count { it.lockedVisible || it.packageName !in hiddenApps }
+                CardeckGroupedRow(
+                    icon = Icons.Rounded.Apps,
+                    iconBg = Color(0xFF30D158),
+                    title = "车机应用显示",
+                    subtitle = "已显示 $shownCount/${curatedApps.size} 个（仅已适配应用）",
+                    onClick = if (curatedApps.isNotEmpty()) ({ managingApps = true }) else null,
+                )
+                if (managingApps) {
+                    CarAppsVisibilityDialog(
+                        apps = curatedApps,
+                        hidden = hiddenApps,
+                        onToggle = { pkg, visible -> CarUiSettings.setCarAppVisible(pkg, visible) },
+                        onDismiss = { managingApps = false },
+                    )
+                }
+
                 CardeckRowDivider(insetStart = 14.dp)
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
                     SwitchRow(
@@ -256,6 +321,71 @@ internal fun SettingsSelectionRow(
         }
         Icon(Icons.Rounded.ArrowDropDown, null, tint = c.muted)
     }
+}
+
+private data class CuratedCarApp(
+    val packageName: String,
+    val label: String,
+    val category: String,
+    val icon: android.graphics.Bitmap?,
+    val labelRes: Int? = null,
+    val lockedVisible: Boolean = false,
+)
+
+@Composable
+private fun CarAppsVisibilityDialog(
+    apps: List<CuratedCarApp>,
+    hidden: Set<String>,
+    onToggle: (String, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = cardeckUiColors()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.card,
+        title = { Text("车机应用显示", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "仅包含已适配车机横屏的应用，可自由控制在九宫格显示或隐藏。",
+                    color = c.muted,
+                    fontSize = 12.sp,
+                )
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
+                    items(apps, key = { it.packageName }) { app ->
+                        val title = app.labelRes?.let { stringResource(it) } ?: app.label
+                        val visible = app.lockedVisible || app.packageName !in hidden
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !app.lockedVisible) { onToggle(app.packageName, !visible) }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            app.icon?.let { Image(it.asImageBitmap(), null, Modifier.size(32.dp)) }
+                            Column(Modifier.weight(1f)) {
+                                Text(title, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    if (app.lockedVisible) "${app.category} · 当前默认" else app.category,
+                                    color = c.muted,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                            GlassSwitch(
+                                checked = visible,
+                                onCheckedChange = null,
+                                enabled = !app.lockedVisible,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("完成", color = c.blue) }
+        },
+    )
 }
 
 @Composable

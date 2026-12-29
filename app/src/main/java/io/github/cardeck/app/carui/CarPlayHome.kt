@@ -967,27 +967,32 @@ private fun CarPlayAppGrid(
     modifier: Modifier,
 ) {
     val context = LocalContext.current
+    val hidden = CarUiSettings.hiddenCarApps
     val items = buildList {
-        installedMaps.forEach { provider ->
-            val label = carString(provider.labelRes)
-            add(
-                CarPlayGridItem(
-                    key = "map_${provider.id}",
-                    label = if (provider == currentMap) "$label · 当前" else label,
-                    bitmap = remember(provider.packageName) { MusicApps.iconFor(context, provider.packageName) },
-                    icon = Icons.Rounded.Navigation,
-                    colorTop = Color(0xFF22C55E),
-                    colorBottom = Color(0xFF2563EB),
-                    onClick = { onSelectMap(provider) },
-                ),
-            )
-        }
-        mediaApps.forEach { app ->
-            add(
-                CarPlayGridItem(
-                    key = "app_${app.packageName}",
-                    label = app.label,
-                    bitmap = app.icon,
+        installedMaps
+            .filter { it == currentMap || it.packageName !in hidden }
+            .forEach { provider ->
+                val label = carString(provider.labelRes)
+                add(
+                    CarPlayGridItem(
+                        key = "map_${provider.id}",
+                        label = if (provider == currentMap) "$label · 当前" else label,
+                        bitmap = remember(provider.packageName) { MusicApps.iconFor(context, provider.packageName) },
+                        icon = Icons.Rounded.Navigation,
+                        colorTop = Color(0xFF22C55E),
+                        colorBottom = Color(0xFF2563EB),
+                        onClick = { onSelectMap(provider) },
+                    ),
+                )
+            }
+        mediaApps
+            .filter { it.packageName !in hidden }
+            .forEach { app ->
+                add(
+                    CarPlayGridItem(
+                        key = "app_${app.packageName}",
+                        label = app.label,
+                        bitmap = app.icon,
                     icon = if (MusicApps.isKnownPlayer(app.packageName)) Icons.Rounded.MusicNote else Icons.Rounded.Apps,
                     colorTop = Color(0xFFFF5E62),
                     colorBottom = Color(0xFFFF2D55),

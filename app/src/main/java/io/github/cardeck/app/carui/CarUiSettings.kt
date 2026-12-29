@@ -145,6 +145,8 @@ object CarUiSettings {
         private set
     var uiScale: CarUiScale by mutableStateOf(CarUiScale.STANDARD)
         private set
+    var hiddenCarApps: Set<String> by mutableStateOf(emptySet())
+        private set
     var wallpaper: CarWallpaper by mutableStateOf(CarWallpaper.GUANGYING)
         private set
     var navigationMusicCard by mutableStateOf(true)
@@ -188,6 +190,7 @@ object CarUiSettings {
         _themeModeFlow.value = themeMode
         drivingMode = CarDrivingMode.fromPreference(p.getString("driving_mode", null))
         uiScale = CarUiScale.fromPreference(p.getString("ui_scale", null))
+        hiddenCarApps = p.getStringSet("hidden_car_apps", emptySet()).orEmpty().toSet()
         wallpaper = CarWallpapers.fromId(p.getString("wallpaper", CarWallpaper.GUANGYING.id))
         musicCardMode = MusicCardMode.fromPreference(p.getString("music_card_mode", null))
         musicCardProjectionPackage = p.getString("music_card_projection_package", "").orEmpty()
@@ -279,6 +282,12 @@ object CarUiSettings {
     fun updateUiScale(scale: CarUiScale) {
         uiScale = scale
         prefs?.edit()?.putString("ui_scale", scale.name)?.apply()
+    }
+
+    fun setCarAppVisible(packageName: String, visible: Boolean) {
+        val next = if (visible) hiddenCarApps - packageName else hiddenCarApps + packageName
+        hiddenCarApps = next
+        prefs?.edit()?.putStringSet("hidden_car_apps", next)?.apply()
     }
 
     internal fun recordRecentProjection(packageName: String, dockMusicPackage: String) {

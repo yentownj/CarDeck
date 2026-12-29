@@ -182,7 +182,9 @@ internal fun CarPlayHomeContent(
         mediaApps.firstOrNull { it.packageName == dialer }
     }
     val session by MapApps.launchSessions.collectAsStateWithLifecycle()
-    val installedMaps = remember(context, session) { MapApps.installed(context) }
+    val installedMaps = remember(context, session) {
+        MapApps.installed(context).filterNot { it == MapProvider.AMAP_AUTO }
+    }
     val currentMap = session.resolve(CarUiSettings.defaultMap, installedMaps) ?: CarUiSettings.defaultMap
     val currentMapIcon = remember(context, currentMap.packageName) {
         MusicApps.iconFor(context, currentMap.packageName)

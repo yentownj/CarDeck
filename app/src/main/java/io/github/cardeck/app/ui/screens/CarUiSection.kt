@@ -87,7 +87,7 @@ internal fun CarUiSection() {
             listOfNotNull(ProjectionApps.weChat(context)) + ShortVideoApps.installed(context)
         }
     }
-    val maps = loadedMaps.orEmpty()
+    val maps = loadedMaps.orEmpty().filterNot { it == MapProvider.AMAP_AUTO }
     val selectedMap = MapApps.resolve(CarUiSettings.savedMap, maps)
     val musicApps = loadedMusicApps.orEmpty()
 
@@ -156,14 +156,6 @@ internal fun CarUiSection() {
                             options = maps.take(4).map { it to stringResource(it.labelRes) },
                             selected = selectedMap ?: CarUiSettings.savedMap,
                             onSelect = { CarUiSettings.updateDefaultMap(it, fromPhone = true) },
-                        )
-                    }
-                    if (selectedMap == MapProvider.AMAP_AUTO) {
-                        SwitchRow(
-                            title = stringResource(R.string.phone_amap_auto_gps),
-                            subtitle = stringResource(R.string.phone_amap_auto_gps_hint),
-                            checked = CarUiSettings.autoVehicleGps,
-                            onCheckedChange = CarUiSettings::updateAutoVehicleGps,
                         )
                     }
                     if (CarUiSettings.savedMap != CarUiSettings.defaultMap) {

@@ -143,7 +143,7 @@ private fun DriverSettings() {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NavigationSettings() {
-    val maps = MapApps.installed(androidx.compose.ui.platform.LocalContext.current)
+    val maps = MapApps.installed(androidx.compose.ui.platform.LocalContext.current).filterNot { it == MapProvider.AMAP_AUTO }
     val selectedMap = MapApps.resolve(CarUiSettings.defaultMap, maps)
     SettingsGroup(carString(R.string.car_navigation)) {
         Text(carString(R.string.car_default_map), color = CarInk, fontSize = 16.sp)
@@ -165,9 +165,7 @@ private fun NavigationSettings() {
                 else -> carString(R.string.car_switch_map_hint)
             }, color = CarMuted, fontSize = 12.sp,
         )
-        if (selectedMap == MapProvider.AMAP_AUTO) {
-            Text(carString(R.string.car_amap_auto_hint), color = CarMuted, fontSize = 12.sp)
-        } else if (selectedMap == MapProvider.BAIDU) {
+        if (selectedMap == MapProvider.BAIDU) {
             Text(carString(R.string.car_baidu_maps_hint), color = CarMuted, fontSize = 12.sp)
         }
         if (selectedMap?.usesCarInterface == true) {

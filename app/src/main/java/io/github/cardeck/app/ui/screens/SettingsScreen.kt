@@ -2,13 +2,10 @@
 package io.github.cardeck.app.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -24,42 +20,35 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.cardeck.app.BuildConfig
 import io.github.cardeck.app.R
-import io.github.cardeck.app.carui.CarUiSettings
 import io.github.cardeck.app.headunit.ElectricVehicleProfile
 import io.github.cardeck.app.headunit.HeadUnitProfiles
 import io.github.cardeck.app.session.StartupReadiness
@@ -67,13 +56,15 @@ import io.github.cardeck.app.settings.AppThemeMode
 import io.github.cardeck.app.settings.ProjectionTarget
 import io.github.cardeck.app.settings.SettingsRevision
 import io.github.cardeck.app.settings.SettingsStore
-import io.github.cardeck.app.ui.components.GlassPanel
+import io.github.cardeck.app.ui.components.CardeckGroupCard
+import io.github.cardeck.app.ui.components.CardeckGroupedRow
+import io.github.cardeck.app.ui.components.CardeckRowDivider
+import io.github.cardeck.app.ui.components.CardeckSectionTitle
+import io.github.cardeck.app.ui.components.CardeckSegmentedControl
+import io.github.cardeck.app.ui.components.CardeckSubHeader
 import io.github.cardeck.app.ui.components.GlassSwitch
 import io.github.cardeck.app.ui.components.LocalFloatingNavBarClearance
-import io.github.cardeck.app.ui.theme.LocalAppPalette
-import io.github.cardeck.app.ui.theme.StrokeGlass
-import io.github.cardeck.app.ui.theme.TextPrimary
-import io.github.cardeck.app.ui.theme.TextSecondary
+import io.github.cardeck.app.ui.components.cardeckUiColors
 import io.github.cardeck.app.update.UpdateCenter
 
 private enum class SettingsPage(@androidx.annotation.StringRes val title: Int) {
@@ -88,25 +79,27 @@ private enum class SettingsPage(@androidx.annotation.StringRes val title: Int) {
     val parent: SettingsPage get() = Main
 }
 
-/** Standalone bottom-tab screen for "我的车机" (replaces Diagnostics in the center tab slot). */
+/** Standalone bottom-tab screen for "我的车机" using the unified grouped-card system. */
 @Composable
 fun MyCarTab(
     startup: StartupReadiness,
     modifier: Modifier = Modifier,
     linkConnected: Boolean = false,
 ) {
-    val pal = LocalAppPalette.current
-    val dark = pal.dark
-    val cardBg = if (dark) Color(0xFF161920) else Color.White
-    val borderCol = if (dark) Color(0x14FFFFFF) else Color(0x120F172A)
+    val c = cardeckUiColors()
     val revision = SettingsRevision.value
     val target = remember(revision) { SettingsStore.projectionTarget }
-    val coverHudEnabled = remember(revision) { SettingsStore.coverHudEnabled }
+    val selection = remember(revision) { HeadUnitProfiles.selection() }
+    val profileLabel = when (target) {
+        ProjectionTarget.Browser -> stringResource(R.string.browser_title)
+        ProjectionTarget.Yadea -> stringResource(R.string.phone_yadea_profile_title)
+        ProjectionTarget.CarPlay -> selection.displayLabel(LocalContext.current)
+    }
 
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var electricProfile by rememberSaveable { mutableStateOf<String?>(null) }
     var showCarUi by rememberSaveable { mutableStateOf(false) }
-    val isSelfRenderedUi = startup.source == "car_ui"
+    var showProjectionApps by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = showPicker || electricProfile != null || showCarUi) {
         when {
@@ -127,106 +120,85 @@ fun MyCarTab(
     }
 
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
-        if (showCarUi) {
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    Modifier.clip(RoundedCornerShape(99.dp))
-                        .clickable { showCarUi = false }
-                        .padding(end = 10.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+        when {
+            showCarUi -> {
+                CardeckSubHeader("车机界面偏好", onBack = { showCarUi = false })
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Icon(Icons.Rounded.ChevronLeft, null, tint = pal.accent, modifier = Modifier.size(22.dp))
-                    Text("返回", color = pal.accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                }
-                Text("车机界面偏好", color = pal.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                var showProjectionApps by rememberSaveable { mutableStateOf(false) }
-                CarUiSection()
-                GlassPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                    SettingsMenuItem(
-                        stringResource(R.string.phone_projection_apps),
-                        stringResource(R.string.phone_selected_apps_count, CarUiSettings.projectionPackages.size),
-                    ) { showProjectionApps = true }
+                    CarUiSection(onOpenProjectionApps = { showProjectionApps = true })
+                    VoiceAssistantSettingsSection()
+                    Spacer(Modifier.height(12.dp + LocalFloatingNavBarClearance.current))
                 }
                 if (showProjectionApps) {
                     ProjectionAppsDialog { showProjectionApps = false }
                 }
-                VoiceAssistantSettingsSection()
-                Spacer(Modifier.height(10.dp + LocalFloatingNavBarClearance.current))
             }
-        } else if (electricProfile != null) {
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    Modifier.clip(RoundedCornerShape(99.dp))
-                        .clickable { electricProfile = null }
-                        .padding(end = 10.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+
+            electricProfile != null -> {
+                CardeckSubHeader(stringResource(R.string.phone_electric_vehicles), onBack = { electricProfile = null })
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Icon(Icons.Rounded.ChevronLeft, null, tint = pal.accent, modifier = Modifier.size(22.dp))
-                    Text("返回", color = pal.accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                }
-                Text(stringResource(R.string.phone_electric_vehicles), color = pal.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                when (ElectricVehicleProfile.entries.firstOrNull { it.name == electricProfile } ?: ElectricVehicleProfile.Yadea) {
-                    ElectricVehicleProfile.Yadea -> ElectricVehicleSettings(target == ProjectionTarget.Yadea, linkConnected)
-                }
-                Spacer(Modifier.height(10.dp + LocalFloatingNavBarClearance.current))
-            }
-        } else {
-            Text(
-                stringResource(R.string.phone_my_head_unit),
-                color = pal.text,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.5).sp,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp).padding(bottom = 8.dp),
-            )
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                HeadUnitSection(
-                    target = target,
-                    connected = linkConnected && target != ProjectionTarget.Yadea,
-                    onOpenPicker = { showPicker = true },
-                )
-                if (isSelfRenderedUi) {
-                    SettingsGroupCard(cardBg, borderCol) {
-                        GroupedSettingsRow(
-                            icon = Icons.Rounded.Apps,
-                            iconBg = Color(0xFF30D158),
-                            title = "车机界面偏好",
-                            subtitle = "CarPlay 风格 · 默认导航 · 音乐 · 左右舵",
-                            onClick = { showCarUi = true },
-                        )
+                    when (ElectricVehicleProfile.entries.firstOrNull { it.name == electricProfile } ?: ElectricVehicleProfile.Yadea) {
+                        ElectricVehicleProfile.Yadea -> ElectricVehicleSettings(target == ProjectionTarget.Yadea, linkConnected)
                     }
+                    Spacer(Modifier.height(12.dp + LocalFloatingNavBarClearance.current))
                 }
-                if (target != ProjectionTarget.Browser) TargetCarSection()
-                Spacer(Modifier.height(10.dp + LocalFloatingNavBarClearance.current))
+            }
+
+            else -> {
+                Text(
+                    text = stringResource(R.string.phone_my_head_unit),
+                    color = c.text,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp).padding(bottom = 12.dp),
+                )
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Column {
+                        CardeckSectionTitle("连接目标")
+                        CardeckGroupCard {
+                            CardeckGroupedRow(
+                                icon = Icons.Rounded.DirectionsCar,
+                                iconBg = c.blue,
+                                title = "车机型号",
+                                subtitle = profileLabel,
+                                onClick = { if (!linkConnected) showPicker = true },
+                            )
+                            if (target != ProjectionTarget.Browser) {
+                                CardeckRowDivider()
+                                TargetCarRow()
+                            }
+                        }
+                    }
+
+                    Column {
+                        CardeckSectionTitle("体验偏好")
+                        CardeckGroupCard {
+                            CardeckGroupedRow(
+                                icon = Icons.Rounded.Apps,
+                                iconBg = c.green,
+                                title = "车机界面偏好",
+                                subtitle = "CarPlay 布局 · 默认应用 · 缩放",
+                                onClick = { showCarUi = true },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp + LocalFloatingNavBarClearance.current))
+                }
             }
         }
     }
 }
 
-/**
- * Clean grouped Settings hub matching the CarDeck design language:
- * Rounded icon-badge rows, inline 3-option appearance switcher (自动 / 浅 / 深),
- * single About entry (no duplicate Diagnostics row).
- */
+/** Unified Settings hub matching the approved CarDeck 10-page design system. */
 @Composable
 fun SettingsScreen(
     startup: StartupReadiness,
@@ -235,302 +207,205 @@ fun SettingsScreen(
     linkConnected: Boolean = false,
 ) {
     val context = LocalContext.current
-    val pal = LocalAppPalette.current
-    val dark = pal.dark
-    val cardBg = if (dark) Color(0xFF161920) else Color.White
-    val borderCol = if (dark) Color(0x14FFFFFF) else Color(0x120F172A)
-    val divCol = if (dark) Color(0x12FFFFFF) else Color(0x120F172A)
-
+    val c = cardeckUiColors()
     var pageName by rememberSaveable { mutableStateOf(SettingsPage.Main.name) }
+    val page = remember(pageName) { SettingsPage.entries.firstOrNull { it.name == pageName } ?: SettingsPage.Main }
     val revision = SettingsRevision.value
-    val developerMode = remember(revision) { SettingsStore.developerModeEnabled }
-    val developerMenuVisible = remember(revision) { SettingsStore.developerMenuVisible }
     val themeMode = remember(revision) { SettingsStore.appThemeMode }
-    val isSelfRenderedUi = startup.source == "car_ui"
+    val developerMenuVisible = remember(revision) { SettingsStore.developerMenuVisible }
 
-    val page = SettingsPage.entries.firstOrNull {
-        it.name == pageName && (it != SettingsPage.Developer || developerMenuVisible)
-    } ?: SettingsPage.Main
-    fun open(destination: SettingsPage) { pageName = destination.name }
-    BackHandler(enabled = page != SettingsPage.Main) { open(page.parent) }
+    fun open(target: SettingsPage) { pageName = target.name }
+    fun back() { pageName = page.parent.name }
+
+    BackHandler(enabled = page != SettingsPage.Main) { back() }
 
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
-        // Header
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (page != SettingsPage.Main) {
-                Row(
-                    Modifier.clip(RoundedCornerShape(99.dp))
-                        .clickable { open(page.parent) }
-                        .padding(end = 10.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.ChevronLeft, null, tint = pal.accent, modifier = Modifier.size(22.dp))
-                    Text("返回", color = pal.accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                }
-                Text(
-                    stringResource(page.title),
-                    color = pal.text,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            } else {
-                Text(
-                    stringResource(R.string.phone_settings),
-                    color = pal.text,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                )
-            }
+        if (page != SettingsPage.Main) {
+            CardeckSubHeader(title = stringResource(page.title), onBack = ::back)
+        } else {
+            Text(
+                text = stringResource(R.string.phone_settings),
+                color = c.text,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp).padding(bottom = 12.dp),
+            )
         }
 
         key(page) {
-            if (page == SettingsPage.About) {
-                AboutScreen(Modifier.weight(1f))
-            } else {
-            Column(
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                when (page) {
-                    SettingsPage.Main -> {
-                        // Group 1: Display
-                        SettingsGroupCard(cardBg, borderCol) {
-                            GroupedSettingsRow(
-                                icon = Icons.Rounded.Tune,
-                                iconBg = Color(0xFFFF375F),
-                                title = "显示与声音",
-                                subtitle = "分辨率 · 帧率 · 音频通道",
-                                onClick = { open(SettingsPage.Display) },
-                            )
-                        }
+            when (page) {
+                // Full-height screens managing their own scrolling (avoid nested scroll crash!)
+                SettingsPage.About -> AboutScreen(Modifier.weight(1f))
+                SettingsPage.Diagnostics -> androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                    io.github.cardeck.app.ui.DiagnosticsTab()
+                }
 
-                        // Group 2: Permissions & Inline Appearance Switcher
-                        SettingsGroupCard(cardBg, borderCol) {
-                            GroupedSettingsRow(
-                                icon = Icons.Rounded.Shield,
-                                iconBg = Color(0xFFFF9F0A),
-                                title = "权限与后台保活",
-                                subtitle = if (startup.manualReady) "Shizuku 与系统权限已就绪" else "仍有待授权项",
-                                trailingBadge = if (startup.manualReady) "正常" to pal.success else "待设置" to pal.warning,
-                                onClick = { open(SettingsPage.Permissions) },
-                            )
-                            HorizontalDivider(Modifier.padding(start = 56.dp), color = divCol)
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Box(
-                                    Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF5E5CE6)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(Icons.Rounded.Contrast, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text("深浅外观", color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                                    Text("跟随系统或手动固定", color = pal.secondaryText, fontSize = 12.sp)
-                                }
-                                Row(
-                                    Modifier.clip(RoundedCornerShape(10.dp))
-                                        .background(if (dark) Color(0x14FFFFFF) else Color(0x0E0F172A))
-                                        .padding(2.dp),
-                                ) {
-                                    listOf(
-                                        AppThemeMode.System to "自动",
-                                        AppThemeMode.Light to "浅",
-                                        AppThemeMode.Dark to "深",
-                                    ).forEach { (mode, label) ->
-                                        val active = themeMode == mode
-                                        Box(
-                                            Modifier.clip(RoundedCornerShape(8.dp))
-                                                .background(if (active) cardBg else Color.Transparent)
-                                                .clickable { SettingsStore.appThemeMode = mode }
-                                                .padding(horizontal = 9.dp, vertical = 5.dp),
-                                        ) {
-                                            Text(
-                                                label,
-                                                color = if (active) pal.text else pal.secondaryText,
-                                                fontSize = 12.sp,
-                                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                else -> Column(
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    when (page) {
+                        SettingsPage.Main -> {
+                            CardeckGroupCard {
+                                CardeckGroupedRow(
+                                    icon = Icons.Rounded.Tune,
+                                    iconBg = Color(0xFFFF375F),
+                                    title = "显示与声音",
+                                    subtitle = "分辨率 · 帧率 · 音频通道",
+                                    onClick = { open(SettingsPage.Display) },
+                                )
+                            }
+
+                            CardeckGroupCard {
+                                CardeckGroupedRow(
+                                    icon = Icons.Rounded.Shield,
+                                    iconBg = c.amber,
+                                    title = "权限与后台保活",
+                                    subtitle = if (startup.manualReady) "Shizuku 与系统权限已就绪" else "仍有待授权项",
+                                    trailingPill = if (startup.manualReady) Triple("正常", c.green, c.greenSoft)
+                                    else Triple("待设置", c.amber, c.amberSoft),
+                                    onClick = { open(SettingsPage.Permissions) },
+                                )
+                                CardeckRowDivider()
+                                CardeckGroupedRow(
+                                    icon = Icons.Rounded.Contrast,
+                                    iconBg = Color(0xFF5E5CE6),
+                                    title = "深浅外观",
+                                    subtitle = "跟随系统或手动固定",
+                                    showChevron = false,
+                                    trailingContent = {
+                                        Box(Modifier.width(128.dp)) {
+                                            CardeckSegmentedControl(
+                                                options = listOf(
+                                                    AppThemeMode.System to "自动",
+                                                    AppThemeMode.Light to "浅",
+                                                    AppThemeMode.Dark to "深",
+                                                ),
+                                                selected = themeMode,
+                                                onSelect = { SettingsStore.appThemeMode = it },
                                             )
                                         }
-                                    }
+                                    },
+                                )
+                            }
+
+                            CardeckGroupCard {
+                                CardeckGroupedRow(
+                                    icon = Icons.Rounded.Build,
+                                    iconBg = Color(0xFF64748B),
+                                    title = "高级选项",
+                                    subtitle = "语言 · 蓝牙 MAC · 重置配对",
+                                    onClick = { open(SettingsPage.Advanced) },
+                                )
+                                CardeckRowDivider()
+                                CardeckGroupedRow(
+                                    icon = Icons.Rounded.BugReport,
+                                    iconBg = Color(0xFF475569),
+                                    title = "诊断日志",
+                                    subtitle = "导出排查日志与连接状态",
+                                    onClick = { open(SettingsPage.Diagnostics) },
+                                )
+                                CardeckRowDivider()
+                                CardeckGroupedRow(
+                                    icon = Icons.Rounded.Info,
+                                    iconBg = c.blue,
+                                    title = "关于 CarDeck",
+                                    subtitle = "v${BuildConfig.VERSION_NAME} · GPL v3",
+                                    onClick = { open(SettingsPage.About) },
+                                )
+                                if (developerMenuVisible) {
+                                    CardeckRowDivider()
+                                    CardeckGroupedRow(
+                                        icon = Icons.Rounded.Build,
+                                        iconBg = Color(0xFF334155),
+                                        title = stringResource(R.string.phone_developer_menu),
+                                        onClick = { open(SettingsPage.Developer) },
+                                    )
                                 }
                             }
                         }
 
-                        // Group 3: Advanced / Diagnostics / About
-                        SettingsGroupCard(cardBg, borderCol) {
-                            GroupedSettingsRow(
-                                icon = Icons.Rounded.Tune,
-                                iconBg = Color(0xFF64748B),
-                                title = "高级选项",
-                                subtitle = "语言 · 设备标识 · 重置配对",
-                                onClick = { open(SettingsPage.Advanced) },
-                            )
-                            HorizontalDivider(Modifier.padding(start = 56.dp), color = divCol)
-                            GroupedSettingsRow(
-                                icon = Icons.Rounded.BugReport,
-                                iconBg = Color(0xFF475569),
-                                title = "诊断日志",
-                                subtitle = "导出排查日志与连接状态",
-                                onClick = { open(SettingsPage.Diagnostics) },
-                            )
-                            HorizontalDivider(Modifier.padding(start = 56.dp), color = divCol)
-                            GroupedSettingsRow(
-                                icon = Icons.Rounded.Info,
-                                iconBg = Color(0xFF0EA5E9),
-                                title = "关于 CarDeck",
-                                subtitle = "v${BuildConfig.VERSION_NAME} · GPL v3",
-                                onClick = { open(SettingsPage.About) },
-                            )
+                        SettingsPage.Display -> {
+                            ResolutionSection()
+                            AudioSection()
+                            ScreenResourceSection()
+                        }
+
+                        SettingsPage.Permissions -> {
+                            PermissionSettingsSection()
+                            ShizukuSection()
+                        }
+
+                        SettingsPage.Advanced -> {
+                            var autoCheck by remember { mutableStateOf(UpdateCenter.startupEnabled(context)) }
+                            Column {
+                                CardeckSectionTitle("常规")
+                                CardeckGroupCard {
+                                    AppLanguageRow()
+                                    CardeckRowDivider()
+                                    CardeckGroupedRow(
+                                        icon = Icons.Rounded.Autorenew,
+                                        iconBg = c.green,
+                                        title = "启动自动检查更新",
+                                        showChevron = false,
+                                        trailingContent = {
+                                            GlassSwitch(
+                                                checked = autoCheck,
+                                                onCheckedChange = {
+                                                    UpdateCenter.setStartupEnabled(context, it)
+                                                    autoCheck = it
+                                                },
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+
+                            Column {
+                                CardeckSectionTitle("故障排查")
+                                CardeckGroupCard {
+                                    IdentityRow()
+                                }
+                            }
+
+                            ResetPairingRow()
+
                             if (developerMenuVisible) {
-                                HorizontalDivider(Modifier.padding(start = 56.dp), color = divCol)
-                                GroupedSettingsRow(
-                                    icon = Icons.Rounded.Tune,
-                                    iconBg = Color(0xFF475569),
-                                    title = stringResource(R.string.phone_developer_menu),
-                                    subtitle = null,
-                                    onClick = { open(SettingsPage.Developer) },
+                                CardeckGroupCard {
+                                    CardeckGroupedRow(
+                                        icon = Icons.Rounded.Build,
+                                        iconBg = Color(0xFF475569),
+                                        title = stringResource(R.string.phone_show_developer_menu),
+                                        showChevron = false,
+                                        trailingContent = {
+                                            GlassSwitch(
+                                                checked = developerMenuVisible,
+                                                onCheckedChange = { SettingsStore.developerMenuVisible = it },
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        SettingsPage.Developer -> {
+                            CardeckGroupCard {
+                                Text(
+                                    text = stringResource(R.string.phone_no_developer_options),
+                                    color = c.muted,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.padding(16.dp),
                                 )
                             }
                         }
+
+                        SettingsPage.About, SettingsPage.Diagnostics -> Unit
                     }
-
-                    SettingsPage.Diagnostics -> io.github.cardeck.app.ui.DiagnosticsTab()
-
-                    SettingsPage.Display -> {
-                        CarSourceSection(
-                            startup, onRefreshSetup, connected = linkConnected,
-                            title = stringResource(R.string.phone_projection_source), compact = true,
-                        )
-                        AudioSection()
-                        ResolutionSection()
-                        ScreenResourceSection()
-                    }
-
-                    SettingsPage.Permissions -> {
-                        PermissionSettingsSection()
-                        ShizukuSection()
-                    }
-
-                    SettingsPage.Advanced -> {
-                        AppLanguageSetting()
-                        var autoCheck by remember { mutableStateOf(UpdateCenter.startupEnabled(context)) }
-                        GlassPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                            SwitchRow(
-                                title = stringResource(R.string.phone_update_on_start),
-                                subtitle = stringResource(R.string.phone_update_on_start_hint),
-                                checked = autoCheck,
-                                onCheckedChange = {
-                                    UpdateCenter.setStartupEnabled(context, it)
-                                    autoCheck = it
-                                },
-                            )
-                        }
-                        IdentitySection()
-                        ResetPairingSection()
-                        if (developerMode) {
-                            GlassPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                                SwitchRow(
-                                    title = stringResource(R.string.phone_show_developer_menu),
-                                    subtitle = stringResource(R.string.phone_show_developer_menu_hint),
-                                    checked = developerMenuVisible,
-                                    onCheckedChange = { SettingsStore.developerMenuVisible = it },
-                                )
-                            }
-                        }
-                    }
-
-                    SettingsPage.About -> Unit
-
-                    SettingsPage.Developer -> GlassPanel(contentPadding = PaddingValues(16.dp)) {
-                        Text(
-                            stringResource(R.string.phone_no_developer_options),
-                            color = TextSecondary,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+                    Spacer(Modifier.height(12.dp + LocalFloatingNavBarClearance.current))
                 }
-                Spacer(Modifier.height(10.dp + LocalFloatingNavBarClearance.current))
-            }
             }
         }
-    }
-}
-
-@Composable
-private fun SettingsGroupCard(bg: Color, borderCol: Color, content: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(bg)
-            .border(1.dp, borderCol, RoundedCornerShape(20.dp)),
-    ) {
-        content()
-    }
-}
-
-@Composable
-private fun GroupedSettingsRow(
-    icon: ImageVector,
-    iconBg: Color,
-    title: String,
-    subtitle: String?,
-    trailingBadge: Pair<String, Color>? = null,
-    onClick: () -> Unit,
-) {
-    val pal = LocalAppPalette.current
-    Row(
-        Modifier.fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(iconBg),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, color = pal.secondaryText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        if (trailingBadge != null) {
-            Text(trailingBadge.first, color = trailingBadge.second, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        }
-        Icon(Icons.Rounded.ChevronRight, null, tint = pal.secondaryText.copy(alpha = 0.65f), modifier = Modifier.size(20.dp))
-    }
-}
-
-@Composable
-private fun SettingsMenuItem(title: String, description: String? = null, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = TextPrimary, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!description.isNullOrBlank()) {
-                Text(description, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        Text("›", color = TextSecondary, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 12.dp))
     }
 }
 
@@ -543,20 +418,21 @@ internal fun SwitchRow(
     enabled: Boolean = true,
     dimDisabledSubtitle: Boolean = true,
 ) {
+    val c = cardeckUiColors()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = if (enabled) TextPrimary else TextSecondary, style = MaterialTheme.typography.titleSmall)
+            Text(title, color = if (enabled) c.text else c.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(subtitle, color = c.muted, style = MaterialTheme.typography.bodySmall)
             }
         }
         GlassSwitch(checked = checked, onCheckedChange = null, enabled = enabled)

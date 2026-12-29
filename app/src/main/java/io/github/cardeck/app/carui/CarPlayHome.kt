@@ -322,8 +322,10 @@ internal fun CarPlayHomeContent(
     }
 
     val mapVisible = view == CarPlayView.DASHBOARD || view == CarPlayView.MAP
-    // Reference 820×460dp (authentic Apple CarPlay density on 9-inch 1280×720 head units -> ~1.56×).
-    val uiScale = (minOf(safe.width / 820f, safe.height / 460f) / density.density).coerceIn(0.85f, 2.2f)
+    // Reference 820×460dp (authentic Apple CarPlay density on 9-inch 1280×720 head units -> ~1.56×),
+    // multiplied by the user's Compact / Standard / Large preference.
+    val userScaleFactor = CarUiSettings.uiScale.factor
+    val uiScale = ((minOf(safe.width / 820f, safe.height / 460f) / density.density) * userScaleFactor).coerceIn(0.75f, 2.5f)
     val scaledDensity = remember(density, uiScale) { Density(density.density * uiScale, fontScale = 1f) }
     val pad = 10.dp
     val gap = 10.dp

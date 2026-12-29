@@ -4,6 +4,8 @@ package io.github.cardeck.app.ui.screens
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.cardeck.app.R
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,88 +82,159 @@ private val FpsOptions = listOf(30, 60)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ResolutionSection() {
-    var widthText by rememberSaveable { mutableStateOf(SettingsStore.videoWidth.toString()) }
-    var heightText by rememberSaveable { mutableStateOf(SettingsStore.videoHeight.toString()) }
+    val c = io.github.cardeck.app.ui.components.cardeckUiColors()
+    var width by rememberSaveable { mutableStateOf(SettingsStore.videoWidth) }
+    var height by rememberSaveable { mutableStateOf(SettingsStore.videoHeight) }
     var fps by rememberSaveable { mutableStateOf(SettingsStore.videoFps) }
     var videoCodec by rememberSaveable { mutableStateOf(SettingsStore.videoCodec) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel(text = stringResource(R.string.phone_resolution_and_frame_rate))
-        GlassPanel(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.phone_fallback_resolution_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+    var customOpen by rememberSaveable { mutableStateOf(false) }
+
+    val presets = listOf(
+        Triple(SettingsStore.DEFAULT_VIDEO_WIDTH, SettingsStore.DEFAULT_VIDEO_HEIGHT, "自动识别"),
+        Triple(1280, 720, "1280×720"),
+        Triple(1920, 720, "1920×720"),
+    )
+    val matchedPreset = presets.indexOfFirst { it.first == width && it.second == height }
+
+    Column {
+        io.github.cardeck.app.ui.components.CardeckSectionTitle("画面")
+        io.github.cardeck.app.ui.components.CardeckGroupCard {
+            Column(
+                modifier = androidx.compose.ui.Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                OutlinedTextField(
-                    value = widthText,
-                    onValueChange = { s ->
-                        widthText = s.filter { it.isDigit() }.take(5)
-                        widthText.toIntOrNull()?.let { if (it >= 320) SettingsStore.videoWidth = it }
-                    },
-                    label = { Text(stringResource(R.string.phone_width), style = MaterialTheme.typography.labelMedium) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedTextField(
-                    value = heightText,
-                    onValueChange = { s ->
-                        heightText = s.filter { it.isDigit() }.take(5)
-                        heightText.toIntOrNull()?.let { if (it >= 240) SettingsStore.videoHeight = it }
-                    },
-                    label = { Text(stringResource(R.string.phone_height), style = MaterialTheme.typography.labelMedium) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = {
-                        SettingsStore.videoWidth = SettingsStore.DEFAULT_VIDEO_WIDTH
-                        SettingsStore.videoHeight = SettingsStore.DEFAULT_VIDEO_HEIGHT
-                        widthText = SettingsStore.DEFAULT_VIDEO_WIDTH.toString()
-                        heightText = SettingsStore.DEFAULT_VIDEO_HEIGHT.toString()
-                    },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                ) {
-                    Text(stringResource(R.string.phone_restore_defaults), style = MaterialTheme.typography.labelMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("兜底分辨率", color = c.text, style = MaterialTheme.typography.titleSmall)
+                        Text("优先跟随车机回报", color = c.muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        presets.take(2).forEachIndexed { idx, (w, h, lbl) ->
+                            val selected = matchedPreset == idx
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .background(
+                                        if (selected) c.blueSoft else c.chip,
+                                        androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                                    )
+                                    .clickable {
+                                        width = w; height = h
+                                        SettingsStore.videoWidth = w
+                                        SettingsStore.videoHeight = h
+                                    }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(lbl, color = if (selected) c.blue else c.muted, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val (w3, h3, lbl3) = presets[2]
+                        val selected3 = matchedPreset == 2
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(
+                                    if (selected3) c.blueSoft else c.chip,
+                                    androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                                ).clickable {
+                                    width = w3; height = h3
+                                    SettingsStore.videoWidth = w3
+                                    SettingsStore.videoHeight = h3
+                                }.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(lbl3, color = if (selected3) c.blue else c.muted, style = MaterialTheme.typography.labelMedium)
+                        }
+                        val isCustom = matchedPreset < 0
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(
+                                    if (isCustom) c.blueSoft else c.chip,
+                                    androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                                ).clickable { customOpen = true }.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (isCustom) "${width}×${height}" else "自定义…",
+                                color = if (isCustom) c.blue else c.muted,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider(color = c.divider)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("目标帧率", color = c.text, style = MaterialTheme.typography.titleSmall)
+                    io.github.cardeck.app.ui.components.CardeckSegmentedControl(
+                        options = listOf(30 to "30 fps（稳定省电）", 60 to "60 fps（高刷流畅）"),
+                        selected = fps,
+                        onSelect = { fps = it; SettingsStore.videoFps = it },
+                    )
+                }
+                HorizontalDivider(color = c.divider)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("视频编码", color = c.text, style = MaterialTheme.typography.titleSmall)
+                    io.github.cardeck.app.ui.components.CardeckSegmentedControl(
+                        options = listOf("h264" to "H.264（兼容）", "hevc" to "HEVC（省带宽）"),
+                        selected = videoCodec,
+                        onSelect = { videoCodec = it; SettingsStore.videoCodec = it },
+                    )
+                    Text(stringResource(R.string.phone_hevc_fallback_hint), color = c.muted, style = MaterialTheme.typography.labelSmall)
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            FpsSegment(fps) { selected ->
-                fps = selected
-                SettingsStore.videoFps = selected
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            AdaptiveChoiceGroup(
-                title = stringResource(R.string.phone_video_codec_next_connection),
-                hint = stringResource(R.string.phone_hevc_fallback_hint),
-                options = listOf("h264" to "H.264", "hevc" to stringResource(R.string.phone_prefer_hevc)),
-                selected = videoCodec,
-                onSelect = { videoCodec = it; SettingsStore.videoCodec = it },
-            )
-
         }
     }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FpsSegment(fps: Int, onFpsChanged: (Int) -> Unit) {
-    AdaptiveChoiceGroup(
-        title = stringResource(R.string.phone_frame_rate),
-        hint = stringResource(R.string.phone_frame_rate_hint),
-        options = FpsOptions.map { it to "$it fps" },
-        selected = fps,
-        onSelect = onFpsChanged,
-    )
+    if (customOpen) {
+        var wText by rememberSaveable { mutableStateOf(width.toString()) }
+        var hText by rememberSaveable { mutableStateOf(height.toString()) }
+        AlertDialog(
+            onDismissRequest = { customOpen = false },
+            containerColor = c.card,
+            title = { Text("自定义分辨率", color = c.text) },
+            text = {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = wText,
+                        onValueChange = { wText = it.filter(Char::isDigit).take(5) },
+                        label = { Text("宽") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = hText,
+                        onValueChange = { hText = it.filter(Char::isDigit).take(5) },
+                        label = { Text("高") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val nw = wText.toIntOrNull()?.coerceAtLeast(320) ?: width
+                    val nh = hText.toIntOrNull()?.coerceAtLeast(240) ?: height
+                    width = nw; height = nh
+                    SettingsStore.videoWidth = nw
+                    SettingsStore.videoHeight = nh
+                    customOpen = false
+                }) { Text("保存", color = c.blue) }
+            },
+            dismissButton = {
+                TextButton(onClick = { customOpen = false }) { Text("取消", color = c.muted) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -170,17 +244,19 @@ internal fun ScreenResourceSection() {
         io.github.cardeck.app.headunit.HeadUnitProfiles.current().useScreenResourceLifecycle
     }
     if (!profileLifecycle) {
-        GlassPanel(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp)) {
-            SwitchRow(
-                title = stringResource(R.string.phone_screen_ownership_setting),
-                subtitle = stringResource(R.string.phone_screen_ownership_hint),
-                checked = resourceLifecycle,
-                onCheckedChange = {
-                    SettingsStore.screenResourceLifecycle = it
-                    resourceLifecycle = SettingsStore.screenResourceLifecycle
-                    CarDeckRepo.log("SCREEN-LIFECYCLE: 实验开关=${if (it) "开" else "关"}，下次连接生效")
-                },
-            )
+        io.github.cardeck.app.ui.components.CardeckGroupCard {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                SwitchRow(
+                    title = stringResource(R.string.phone_screen_ownership_setting),
+                    subtitle = stringResource(R.string.phone_screen_ownership_hint),
+                    checked = resourceLifecycle,
+                    onCheckedChange = {
+                        SettingsStore.screenResourceLifecycle = it
+                        resourceLifecycle = SettingsStore.screenResourceLifecycle
+                        CarDeckRepo.log("SCREEN-LIFECYCLE: 实验开关=${if (it) "开" else "关"}，下次连接生效")
+                    },
+                )
+            }
         }
     }
 }
@@ -194,39 +270,49 @@ internal fun audioFormatHint(codec: String): Int = when (codec) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AudioSection() {
+    val c = io.github.cardeck.app.ui.components.cardeckUiColors()
     var ringtone by remember { mutableStateOf(SettingsStore.carRingtone) }
     var codec by rememberSaveable { mutableStateOf(SettingsStore.audioCodec) }
     var independentNavigationAudio by rememberSaveable { mutableStateOf(SettingsStore.independentNavigationAudio) }
-    GlassPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
-        AdaptiveChoiceGroup(
-            title = stringResource(R.string.phone_audio_format),
-            hint = stringResource(audioFormatHint(codec)),
-            options = listOf(
-                "auto" to stringResource(R.string.phone_automatic),
-                "pcm" to stringResource(R.string.phone_prefer_pcm),
-                "aac" to stringResource(R.string.phone_prefer_aac),
-            ),
-            selected = codec,
-            onSelect = { codec = it; SettingsStore.audioCodec = it },
-        )
-        SwitchRow(
-            title = stringResource(R.string.phone_separate_navigation_audio_channel),
-            subtitle = stringResource(R.string.phone_navigation_audio_hint),
-            checked = independentNavigationAudio,
-            onCheckedChange = {
-                SettingsStore.independentNavigationAudio = it
-                independentNavigationAudio = it
-            },
-        )
-        SwitchRow(
-            title = stringResource(R.string.phone_car_ringtone),
-            subtitle = stringResource(R.string.phone_car_ringtone_hint),
-            checked = ringtone,
-            onCheckedChange = {
-                SettingsStore.carRingtone = it
-                ringtone = it
-            },
-        )
+    Column {
+        io.github.cardeck.app.ui.components.CardeckSectionTitle("声音")
+        io.github.cardeck.app.ui.components.CardeckGroupCard {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.phone_audio_format), color = c.text, style = MaterialTheme.typography.titleSmall)
+                io.github.cardeck.app.ui.components.CardeckSegmentedControl(
+                    options = listOf(
+                        "auto" to stringResource(R.string.phone_automatic),
+                        "pcm" to "PCM",
+                        "aac" to "AAC",
+                    ),
+                    selected = codec,
+                    onSelect = { codec = it; SettingsStore.audioCodec = it },
+                )
+                Text(stringResource(audioFormatHint(codec)), color = c.muted, style = MaterialTheme.typography.labelSmall)
+            }
+            io.github.cardeck.app.ui.components.CardeckRowDivider(insetStart = 14.dp)
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                SwitchRow(
+                    title = stringResource(R.string.phone_separate_navigation_audio_channel),
+                    subtitle = stringResource(R.string.phone_navigation_audio_hint),
+                    checked = independentNavigationAudio,
+                    onCheckedChange = {
+                        SettingsStore.independentNavigationAudio = it
+                        independentNavigationAudio = it
+                    },
+                )
+                HorizontalDivider(color = c.divider)
+                SwitchRow(
+                    title = stringResource(R.string.phone_car_ringtone),
+                    subtitle = stringResource(R.string.phone_car_ringtone_hint),
+                    checked = ringtone,
+                    onCheckedChange = {
+                        SettingsStore.carRingtone = it
+                        ringtone = it
+                    },
+                )
+            }
+        }
     }
 }
 

@@ -1,9 +1,7 @@
-@file:Suppress("DEPRECATION")   // 平台 API / 旧图标名已废弃但当前无替代，统一在此抑制
+@file:Suppress("DEPRECATION")
 package io.github.cardeck.app.ui.screens
 
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import io.github.cardeck.app.R
+import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -11,188 +9,129 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.cardeck.app.R
 import io.github.cardeck.app.perm.AppPermissions
-import io.github.cardeck.app.perm.PermGroup
 import io.github.cardeck.app.shizuku.ShizukuState
 import io.github.cardeck.app.shizuku.ShizukuTools
-import io.github.cardeck.app.ui.components.CapsuleButton
-import io.github.cardeck.app.ui.components.GlassPanel
-import io.github.cardeck.app.ui.components.InfoRow
-import io.github.cardeck.app.ui.components.SectionLabel
-import io.github.cardeck.app.ui.theme.AmberWarning
-import io.github.cardeck.app.ui.theme.ElectricCyan
-import io.github.cardeck.app.ui.theme.MintGreen
-import io.github.cardeck.app.ui.theme.StrokeGlass
-import io.github.cardeck.app.ui.theme.TextPrimary
-import io.github.cardeck.app.ui.theme.TextSecondary
+import io.github.cardeck.app.ui.components.CardeckGroupCard
+import io.github.cardeck.app.ui.components.CardeckGroupedRow
+import io.github.cardeck.app.ui.components.CardeckRowDivider
+import io.github.cardeck.app.ui.components.CardeckSectionTitle
+import io.github.cardeck.app.ui.components.cardeckUiColors
 
-/* ---------- Shizuku ---------- */
-
-/**
- * Shizuku 入口。
- *
- * 之前只有一个**只读**状态芯片（`StatChips.ShizukuChip`），而 `requestPermissionIfNeeded`
- * 从未被调用——用户看到"未启用 Shizuku"却没有任何地方可以授权。这里按四种状态给出
- * 对应的下一步动作：安装 → 打开 → 授权 → 已就绪。
- */
 @Composable
 internal fun ShizukuSection() {
     val context = LocalContext.current
+    val c = cardeckUiColors()
     val state by ShizukuTools.status.collectAsStateWithLifecycle()
 
-    val (statusText, statusColor) = when (state) {
-        ShizukuState.Ready -> stringResource(R.string.phone_shizuku_ready) to MintGreen
-        ShizukuState.NotGranted -> stringResource(R.string.phone_running_authorization_required) to AmberWarning
-        ShizukuState.NotRunning -> stringResource(R.string.phone_installed_stopped) to AmberWarning
-        ShizukuState.NotInstalled -> stringResource(R.string.phone_not_installed) to TextSecondary
+    val (statusText, fg, bg) = when (state) {
+        ShizukuState.Ready -> Triple("已就绪", c.green, c.greenSoft)
+        ShizukuState.NotGranted -> Triple("待授权", c.amber, c.amberSoft)
+        ShizukuState.NotRunning -> Triple("未启动", c.amber, c.amberSoft)
+        ShizukuState.NotInstalled -> Triple("未安装", c.muted, c.chip)
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel(text = stringResource(R.string.phone_shizuku_authorization))
-        GlassPanel(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(statusColor),
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = state.label(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextPrimary,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = statusColor,
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = state.hint(),
-                style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
+    Column {
+        CardeckSectionTitle("Shizuku 服务")
+        CardeckGroupCard {
+            CardeckGroupedRow(
+                icon = Icons.Rounded.Shield,
+                iconBg = c.blue,
+                title = "Shizuku 授权",
+                subtitle = state.hint(),
+                trailingPill = Triple(statusText, fg, bg),
+                showChevron = false,
             )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            when (state) {
-                ShizukuState.NotInstalled -> CapsuleButton(
-                    text = stringResource(R.string.phone_install_shizuku),
-                    onClick = { ShizukuTools.openShizukuSite(context) },
-                    modifier = Modifier.fillMaxWidth(),
-                    filled = true,
-                )
-
-                ShizukuState.NotRunning -> CapsuleButton(
-                    text = stringResource(R.string.phone_start_shizuku_service),
-                    onClick = {
-                        if (!ShizukuTools.openShizukuApp(context)) {
-                            ShizukuTools.openShizukuSite(context)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    filled = true,
-                )
-
-                ShizukuState.NotGranted -> CapsuleButton(
-                    text = stringResource(R.string.phone_request_authorization),
-                    onClick = {
-                        ShizukuTools.requestPermissionIfNeeded()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    filled = true,
-                )
-
-                ShizukuState.Ready -> CapsuleButton(
-                    text = stringResource(R.string.phone_refresh),
-                    onClick = {
-                        ShizukuTools.refresh(context)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    filled = false,
-                )
+            if (state != ShizukuState.Ready) {
+                Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
+                    Button(
+                        onClick = {
+                            when (state) {
+                                ShizukuState.NotInstalled -> ShizukuTools.openShizukuSite(context)
+                                ShizukuState.NotRunning -> if (!ShizukuTools.openShizukuApp(context)) ShizukuTools.openShizukuSite(context)
+                                ShizukuState.NotGranted -> ShizukuTools.requestPermissionIfNeeded()
+                                ShizukuState.Ready -> Unit
+                            }
+                        },
+                        shape = RoundedCornerShape(99.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = c.blue, contentColor = Color.White),
+                        modifier = Modifier.fillMaxWidth().height(42.dp),
+                    ) {
+                        Text(
+                            when (state) {
+                                ShizukuState.NotInstalled -> stringResource(R.string.phone_install_shizuku)
+                                ShizukuState.NotRunning -> stringResource(R.string.phone_start_shizuku_service)
+                                else -> stringResource(R.string.phone_request_authorization)
+                            },
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
-
-
         }
     }
 }
 
-@Composable
-private fun ShizukuState.label(): String = when (this) {
-    ShizukuState.Ready -> stringResource(R.string.phone_shizuku_authorized)
-    ShizukuState.NotGranted -> stringResource(R.string.phone_shizuku_service_running)
-    ShizukuState.NotRunning -> stringResource(R.string.phone_shizuku_installed_service_stopped)
-    ShizukuState.NotInstalled -> stringResource(R.string.phone_shizuku_not_detected)
-}
-
-@Composable
 private fun ShizukuState.hint(): String = when (this) {
-    ShizukuState.Ready -> stringResource(R.string.phone_shizuku_authorized_hint)
-    ShizukuState.NotGranted ->
-        stringResource(R.string.phone_shizuku_request_hint)
-    ShizukuState.NotRunning ->
-        stringResource(R.string.phone_shizuku_start_hint)
-    ShizukuState.NotInstalled ->
-        stringResource(R.string.phone_shizuku_install_hint)
+    ShizukuState.Ready -> "免 Root 创建高德副屏与触控转发"
+    ShizukuState.NotGranted -> "请点击授权以启用虚拟屏与触控"
+    ShizukuState.NotRunning -> "请先启动 Shizuku 服务"
+    ShizukuState.NotInstalled -> "安装后即可免 Root 使用完整车机功能"
 }
 
-/* ---------- 设备身份（蓝牙 MAC） ---------- */
-
-
-/* ---------- 权限与系统设置 ---------- */
-
-/**
- * 设置页的权限入口（与首页的「权限检查」卡互补）：
- * 首页卡片在必需项齐备后会隐藏/可收起，这里**常驻**，方便随时回来复查或改系统开关。
- */
 @Composable
 internal fun PermissionSettingsSection() {
     val context = LocalContext.current
+    val c = cardeckUiColors()
     var version by remember { mutableIntStateOf(0) }
     val summary = remember(version) { AppPermissions.summary(context) }
     val missing = remember(version) { AppPermissions.missingRequired(context) }
+    val shizukuState by ShizukuTools.status.collectAsStateWithLifecycle()
 
-    // 从系统设置页返回后自动刷新状态
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -202,180 +141,194 @@ internal fun PermissionSettingsSection() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
+        ActivityResultContracts.RequestMultiplePermissions(),
     ) { version++ }
     val carCallAccess = remember(version) { io.github.cardeck.app.iap2.Iap2InCallService.access(context) }
     val missingPhonePermissions = buildList {
         if (!carCallAccess.phoneState) add(Manifest.permission.READ_PHONE_STATE)
         if (!carCallAccess.callPhone) add(Manifest.permission.CALL_PHONE)
     }
-    val missingPhoneListPermissions = remember(context, version) {
-        listOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG).filter {
-            context.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        }
-    }
+    val notifAccess = remember(version) { io.github.cardeck.app.carui.MusicBridge.hasAccess(context) }
+    val shizukuOk = shizukuState == ShizukuState.Ready
+    val locOk = !summary.locationRequired || summary.location
+    val readyCount = listOf(
+        shizukuOk, summary.nearby, locOk, summary.overlay, summary.batteryWhitelisted, notifAccess, summary.autostart == true,
+    ).count { it }
+    val essentialsOk = missing.isEmpty() && shizukuOk
 
-    val essentialsOk = missing.isEmpty()
-    val missingNames = buildList {
-        if (!summary.nearby) add(stringResource(R.string.phone_nearby_devices))
-        if (summary.locationRequired && !summary.location) add(stringResource(R.string.phone_location))
-        if (summary.notificationRequired && !summary.notification) add(stringResource(R.string.phone_notifications))
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel(text = stringResource(R.string.phone_permissions_and_system_settings))
-        GlassPanel(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // ---- Top readiness summary card ----
+        CardeckGroupCard {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape)
+                        .background(if (essentialsOk) c.greenSoft else c.amberSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (essentialsOk) Icons.Rounded.Check else Icons.Rounded.Shield,
+                        contentDescription = null,
+                        tint = if (essentialsOk) c.green else c.amber,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = if (essentialsOk) stringResource(R.string.phone_required_permissions_granted) else stringResource(R.string.phone_missing_required_permissions, missingNames.size),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (essentialsOk) MintGreen else AmberWarning,
+                        text = if (essentialsOk) "核心权限已就绪（$readyCount/7）" else "仍有必需权限待开启",
+                        color = c.text,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = if (essentialsOk) {
-                            stringResource(R.string.phone_nearby_notification_granted)
-                        } else {
-                            stringResource(R.string.phone_missing_permissions_message, missingNames.joinToString(stringResource(R.string.phone_list_separator)))
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
+                        text = "免 Root · 保护系统完整性",
+                        color = c.muted,
+                        fontSize = 12.sp,
                     )
                 }
                 Text(
-                    text = stringResource(R.string.phone_refresh),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = ElectricCyan,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { version++ }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    text = "刷新",
+                    color = c.blue,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { version++ }.padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
-
-            if (!essentialsOk) {
-                Spacer(modifier = Modifier.height(10.dp))
-                CapsuleButton(
-                    text = stringResource(R.string.phone_grant_missing_permissions),
-                    onClick = {
-                        val all = missing.flatMap { AppPermissions.perms(it).toList() }.distinct()
-                        if (all.isNotEmpty()) launcher.launch(all.toTypedArray())
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    filled = true,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-            HorizontalDivider(color = StrokeGlass.copy(alpha = 0.5f))
-
-            if (!summary.locationRequired) {
-                val locationOff = remember(version) { AppPermissions.systemLocationEnabled(context) == false }
-                var requested by remember { mutableStateOf(false) }
-                InfoRow(
-                    label = stringResource(R.string.phone_wifi_precise_location),
-                    value = stringResource(when {
-                        !summary.location && !requested -> R.string.phone_request_permission
-                        !summary.location -> R.string.phone_open_settings
-                        locationOff -> R.string.phone_wifi_enable_location
-                        else -> R.string.phone_granted
-                    }),
-                    onClick = {
-                        when {
-                            !summary.location && !requested -> {
-                                requested = true
-                                launcher.launch(AppPermissions.perms(PermGroup.Location))
-                            }
-                            summary.location && locationOff -> AppPermissions.openLocationSettings(context)
-                            else -> AppPermissions.openAppDetails(context)
-                        }
-                    },
-                )
-                Text(
-                    text = stringResource(R.string.phone_wifi_precise_location_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
-                )
-            }
-            InfoRow(
-                label = stringResource(R.string.phone_autostart),
-                value = when (summary.autostart) {
-                    true -> stringResource(R.string.phone_allowed)
-                    false -> stringResource(R.string.phone_blocked)
-                    null -> stringResource(R.string.phone_open_settings)
-                },
-                onClick = {
-                    if (!AppPermissions.openAutostartSettings(context)) {
-                        AppPermissions.openAppDetails(context)
+            if (missing.isNotEmpty()) {
+                Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
+                    Button(
+                        onClick = {
+                            val all = missing.flatMap { AppPermissions.perms(it).toList() }.distinct()
+                            if (all.isNotEmpty()) launcher.launch(all.toTypedArray())
+                        },
+                        shape = RoundedCornerShape(99.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = c.blue, contentColor = Color.White),
+                        modifier = Modifier.fillMaxWidth().height(42.dp),
+                    ) {
+                        Text(stringResource(R.string.phone_grant_missing_permissions), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
-                },
-            )
-            InfoRow(
-                label = stringResource(R.string.phone_battery_optimization_exemption),
-                value = if (summary.batteryWhitelisted) stringResource(R.string.phone_exempt) else stringResource(R.string.phone_open_settings),
-                onClick = { AppPermissions.requestIgnoreBatteryOptimizations(context) },
-            )
-            InfoRow(
-                label = stringResource(R.string.phone_overlay_system_setting),
-                value = if (summary.overlay) stringResource(R.string.phone_allowed) else stringResource(R.string.phone_open_settings),
-                onClick = { AppPermissions.openOverlaySettings(context) },
-            )
-            InfoRow(
-                label = stringResource(R.string.phone_music_card_notification_access),
-                value = if (io.github.cardeck.app.carui.MusicBridge.hasAccess(context)) stringResource(R.string.phone_granted) else stringResource(R.string.phone_open_settings),
-                onClick = { io.github.cardeck.app.carui.MusicBridge.openAccessSettings(context) },
-            )
-            InfoRow(
-                label = stringResource(R.string.phone_phone_state),
-                value = when {
-                    !carCallAccess.phoneState -> stringResource(R.string.phone_request_permission)
-                    !carCallAccess.callPhone -> stringResource(R.string.phone_grant_dialing_permission)
-                    carCallAccess.canManage -> stringResource(R.string.phone_granted_system_call_controls_available)
-                    else -> stringResource(R.string.phone_granted_system_call_controls_unavailable)
-                },
-                onClick = {
-                    if (missingPhonePermissions.isEmpty()) AppPermissions.openAppDetails(context)
-                    else launcher.launch(missingPhonePermissions.toTypedArray())
-                },
-            )
-            InfoRow(
-                label = stringResource(R.string.phone_microphone),
-                value = if (summary.microphone) stringResource(R.string.phone_granted) else stringResource(R.string.phone_request_permission),
-                onClick = {
-                    if (summary.microphone) AppPermissions.openAppDetails(context)
-                    else launcher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
-                },
-            )
-            InfoRow(
-                label = stringResource(R.string.phone_car_lists),
-                value = stringResource(when (missingPhoneListPermissions.size) {
-                    0 -> R.string.phone_granted
-                    1 -> R.string.phone_car_lists_partial
-                    else -> R.string.phone_request_permission
-                }),
-                onClick = {
-                    if (missingPhoneListPermissions.isEmpty()) AppPermissions.openAppDetails(context)
-                    else launcher.launch(missingPhoneListPermissions.toTypedArray())
-                },
-            )
-            InfoRow(
-                label = stringResource(R.string.phone_system_permission_settings),
-                value = stringResource(R.string.phone_open),
-                onClick = { AppPermissions.openAppDetails(context) },
-            )
+                }
+            }
+        }
 
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.phone_system_settings_state_hint),
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary.copy(alpha = 0.75f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+        // ---- Required permissions ----
+        Column {
+            CardeckSectionTitle("必需权限")
+            CardeckGroupCard {
+                CardeckGroupedRow(
+                    icon = Icons.Rounded.Bluetooth,
+                    iconBg = Color(0xFF5E5CE6),
+                    title = "蓝牙与附近设备",
+                    subtitle = "发现并自动握手车机",
+                    trailingPill = if (summary.nearby) Triple("已授权", c.green, c.greenSoft) else Triple("去授权", c.amber, c.amberSoft),
+                    showChevron = false,
+                    onClick = {
+                        if (!summary.nearby) launcher.launch(AppPermissions.perms(io.github.cardeck.app.perm.PermGroup.Nearby))
+                        else AppPermissions.openAppDetails(context)
+                    },
+                )
+                CardeckRowDivider()
+                CardeckGroupedRow(
+                    icon = Icons.Rounded.LocationOn,
+                    iconBg = c.green,
+                    title = "定位权限",
+                    subtitle = "Wi-Fi 热点发现需要",
+                    trailingPill = if (summary.location) Triple("已授权", c.green, c.greenSoft) else Triple("去授权", c.amber, c.amberSoft),
+                    showChevron = false,
+                    onClick = {
+                        if (!summary.location) launcher.launch(AppPermissions.perms(io.github.cardeck.app.perm.PermGroup.Location))
+                        else AppPermissions.openAppDetails(context)
+                    },
+                )
+            }
+        }
+
+        // ---- Background & Cover HUD experience ----
+        Column {
+            CardeckSectionTitle("后台与外屏体验")
+            CardeckGroupCard {
+                CardeckGroupedRow(
+                    icon = Icons.Rounded.Layers,
+                    iconBg = c.amber,
+                    title = "外屏显示（悬浮窗）",
+                    subtitle = "合盖显示纯黑导航仪表兜底",
+                    trailingPill = if (summary.overlay) Triple("已开启", c.green, c.greenSoft) else Triple("去开启", c.amber, c.amberSoft),
+                    showChevron = false,
+                    onClick = { AppPermissions.openOverlaySettings(context) },
+                )
+                CardeckRowDivider()
+                CardeckGroupedRow(
+                    icon = Icons.Rounded.BatteryChargingFull,
+                    iconBg = c.green,
+                    title = "忽略电池优化",
+                    subtitle = "防止息屏后投屏会话被杀",
+                    trailingPill = if (summary.batteryWhitelisted) Triple("已开启", c.green, c.greenSoft) else Triple("去开启", c.amber, c.amberSoft),
+                    showChevron = false,
+                    onClick = { AppPermissions.requestIgnoreBatteryOptimizations(context) },
+                )
+                CardeckRowDivider()
+                CardeckGroupedRow(
+                    icon = Icons.Rounded.Notifications,
+                    iconBg = Color(0xFFFF2D55),
+                    title = "通知使用权",
+                    subtitle = "读取音乐封面与歌词信息",
+                    trailingPill = if (notifAccess) Triple("已开启", c.green, c.greenSoft) else Triple("去开启", c.amber, c.amberSoft),
+                    showChevron = false,
+                    onClick = { io.github.cardeck.app.carui.MusicBridge.openAccessSettings(context) },
+                )
+                CardeckRowDivider()
+                CardeckGroupedRow(
+                    icon = Icons.Rounded.PowerSettingsNew,
+                    iconBg = Color(0xFF64748B),
+                    title = "自启动权限",
+                    subtitle = "上车连蓝牙后自动唤醒",
+                    trailingPill = when (summary.autostart) {
+                        true -> Triple("已允许", c.green, c.greenSoft)
+                        false -> Triple("被拦截", c.red, c.redSoft)
+                        null -> Triple("去检查", c.muted, c.chip)
+                    },
+                    showChevron = false,
+                    onClick = {
+                        if (!AppPermissions.openAutostartSettings(context)) AppPermissions.openAppDetails(context)
+                    },
+                )
+                CardeckRowDivider()
+                CardeckGroupedRow(
+                    icon = Icons.Rounded.Phone,
+                    iconBg = c.blue,
+                    title = "通话状态与拨号",
+                    subtitle = "用于车机接听/控制电话",
+                    trailingPill = if (missingPhonePermissions.isEmpty()) Triple("已授权", c.green, c.greenSoft) else Triple("去授权", c.muted, c.chip),
+                    showChevron = false,
+                    onClick = {
+                        if (missingPhonePermissions.isEmpty()) AppPermissions.openAppDetails(context)
+                        else launcher.launch(missingPhonePermissions.toTypedArray())
+                    },
+                )
+                CardeckRowDivider()
+                CardeckGroupedRow(
+                    icon = Icons.Rounded.Mic,
+                    iconBg = Color(0xFF5E5CE6),
+                    title = "麦克风",
+                    subtitle = "语音助手与通话使用",
+                    trailingPill = if (summary.microphone) Triple("已授权", c.green, c.greenSoft) else Triple("去授权", c.muted, c.chip),
+                    showChevron = false,
+                    onClick = {
+                        if (summary.microphone) AppPermissions.openAppDetails(context)
+                        else launcher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+                    },
+                )
+                CardeckRowDivider()
+                CardeckGroupedRow(
+                    icon = Icons.Rounded.Settings,
+                    iconBg = Color(0xFF475569),
+                    title = "打开系统应用详情",
+                    onClick = { AppPermissions.openAppDetails(context) },
+                )
+            }
         }
     }
 }

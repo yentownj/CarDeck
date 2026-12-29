@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.cardeck.app.headunit.displayText
 import kotlinx.coroutines.launch
 import io.github.cardeck.app.headunit.ElectricVehicleProfile
@@ -75,6 +78,89 @@ import io.github.cardeck.app.ui.theme.TextPrimary
 import io.github.cardeck.app.ui.theme.TextSecondary
 
 /* ---------- 目标车机 ---------- */
+
+@Composable
+internal fun TargetCarRow() {
+    val revision = SettingsRevision.value
+    val targetMac = SettingsStore.targetCarMac
+    var dialogOpen by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val c = io.github.cardeck.app.ui.components.cardeckUiColors()
+    val selectCar = rememberCarSelection()
+    val language = remember(context, LocalConfiguration.current) { context.profileLanguage() }
+    val bonded = remember(dialogOpen, revision) {
+        runCatching {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+            if (!granted) emptyList()
+            else BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.map { PairedReceiver(it.address, it.name.orEmpty()) }.orEmpty()
+        }.getOrDefault(emptyList())
+    }
+    val candidates = remember(bonded, revision, language) {
+        val catalog = HeadUnitProfiles.catalog()
+        val history = SettingsStore.pairedCars.mapNotNull(PairedReceiver::fromRecord)
+        (bonded.filter { it.deviceName != null } + history + bonded)
+            .distinctBy { it.mac.uppercase(java.util.Locale.ROOT) }.map { receiver ->
+                val label = receiver.displayName { id ->
+                    val selection = catalog.select(id)
+                    (selection.profile ?: selection.lockedProfile)?.displayText(language)?.label
+                }
+                receiver to label
+            }.sortedBy { it.second }
+    }
+    val targetName = SettingsStore.targetCarName ?: candidates.firstOrNull { (r, _) ->
+        r.mac.equals(targetMac, true) && r.fallbackProfileId != null
+    }?.second ?: targetMac ?: "未指定目标车机"
+
+    io.github.cardeck.app.ui.components.CardeckGroupedRow(
+        icon = androidx.compose.material.icons.Icons.Rounded.Bluetooth,
+        iconBg = Color(0xFF5E5CE6),
+        title = "目标蓝牙车机",
+        subtitle = targetName,
+        trailingPill = if (targetMac != null) Triple("已绑定", c.green, c.greenSoft) else null,
+        onClick = { dialogOpen = true },
+    )
+
+    if (dialogOpen) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { dialogOpen = false },
+            containerColor = c.card,
+            title = { Text("选择目标蓝牙车机", color = c.text, fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { selectCar(null, null); dialogOpen = false }.padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("未指定目标车机", color = c.text, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                            Text("匹配任意兼容车机", color = c.muted, fontSize = 12.sp)
+                        }
+                        if (targetMac == null) Text("✓", color = c.blue, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
+                    candidates.forEach { (receiver, name) ->
+                        io.github.cardeck.app.ui.components.CardeckRowDivider(insetStart = 0.dp)
+                        val selected = receiver.mac.equals(targetMac, true)
+                        Row(
+                            Modifier.fillMaxWidth().clickable { selectCar(receiver.mac, receiver.deviceName); dialogOpen = false }.padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(name.ifBlank { "未命名设备" }, color = c.text, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(receiver.mac, color = c.muted, fontSize = 11.sp)
+                            }
+                            if (selected) Text("✓", color = c.blue, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { dialogOpen = false }) { Text("关闭", color = c.blue) }
+            },
+        )
+    }
+}
 
 @Composable
 internal fun TargetCarSection() {
@@ -261,6 +347,46 @@ internal fun TargetCarSection() {
         )
     }
 
+}
+
+@Composable
+internal fun ResetPairingRow() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val c = io.github.cardeck.app.ui.components.cardeckUiColors()
+    var resetConfirm by remember { mutableStateOf(false) }
+    var resetting by remember { mutableStateOf(false) }
+    io.github.cardeck.app.ui.components.CardeckGroupCard {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = !resetting) { resetConfirm = true }
+                .padding(vertical = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "重置车机配对",
+                color = c.red,
+                fontSize = 15.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            )
+        }
+    }
+    if (resetConfirm) {
+        ResetPairingDialog(
+            onDismiss = { resetConfirm = false },
+            onConfirm = {
+                resetConfirm = false
+                resetting = true
+                scope.launch {
+                    try {
+                        val result = CarDeckRepo.resetAllPairingIdentities()
+                        android.widget.Toast.makeText(context, result.localizedStatus(context), android.widget.Toast.LENGTH_LONG).show()
+                    } finally { resetting = false }
+                }
+            },
+        )
+    }
 }
 
 @Composable

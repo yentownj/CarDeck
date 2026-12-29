@@ -128,46 +128,38 @@ internal fun HeadUnitPickerScreen(
 
     BackHandler { back() }
     Column(
-        modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = ::back) { Text(stringResource(R.string.profile_back), color = ElectricCyan) }
-            Text(stringResource(R.string.profile_choose), color = TextPrimary, style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f))
-            TextButton(enabled = !refreshing, onClick = {
-                refreshing = true
-                message = null
-                scope.launch {
-                    try {
-                        val count = RemoteProfiles.refresh(context)
-                        SettingsRevision.bump()
-                        message = context.getString(R.string.profile_refresh_done, count)
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (failure: Exception) {
-                        message = context.getString(R.string.profile_refresh_failed,
-                            failure.message ?: context.getString(R.string.profile_network_unavailable))
-                    } finally {
-                        refreshing = false
+        val c = io.github.cardeck.app.ui.components.cardeckUiColors()
+        io.github.cardeck.app.ui.components.CardeckSubHeader(
+            title = stringResource(R.string.profile_choose),
+            onBack = ::back,
+            rightAction = {
+                TextButton(enabled = !refreshing, onClick = {
+                    refreshing = true
+                    message = null
+                    scope.launch {
+                        try {
+                            val count = RemoteProfiles.refresh(context)
+                            SettingsRevision.bump()
+                            message = context.getString(R.string.profile_refresh_done, count)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            message = context.getString(R.string.profile_refresh_failed,
+                                failure.message ?: context.getString(R.string.profile_network_unavailable))
+                        } finally {
+                            refreshing = false
+                        }
                     }
-                }
-            }) { Text(stringResource(if (refreshing) R.string.profile_refreshing else R.string.profile_refresh)) }
-        }
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.profile_search)) },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Rounded.Close, stringResource(R.string.profile_clear_search))
-                    }
-                }
+                }) { Text(stringResource(if (refreshing) R.string.profile_refreshing else R.string.profile_refresh), color = c.blue) }
             },
-            singleLine = true,
+        )
+        io.github.cardeck.app.ui.components.CardeckSearchBar(
+            query = query,
+            onQueryChange = { query = it },
+            placeholder = stringResource(R.string.profile_search),
         )
         if (message != null) {
             Text(message.orEmpty(), color = TextSecondary, style = MaterialTheme.typography.bodySmall)

@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,8 +16,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -31,36 +33,46 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.cardeck.app.R
+import io.github.cardeck.app.carui.CarDrivingMode
+import io.github.cardeck.app.carui.CarThemeMode
+import io.github.cardeck.app.carui.CarUiScale
 import io.github.cardeck.app.carui.CarUiSettings
 import io.github.cardeck.app.carui.MapApps
 import io.github.cardeck.app.carui.MapProvider
 import io.github.cardeck.app.carui.MusicApps
-import io.github.cardeck.app.carui.MusicCardMode
 import io.github.cardeck.app.carui.VideoAudioPreference
-import io.github.cardeck.app.carui.rememberMusicCardCandidates
-import io.github.cardeck.app.ui.components.AdaptiveChoiceGroup
-import io.github.cardeck.app.ui.components.GlassPanel
-import io.github.cardeck.app.ui.components.SectionLabel
-import io.github.cardeck.app.ui.components.liquidSurface
-import io.github.cardeck.app.ui.theme.StrokeGlass
-import io.github.cardeck.app.ui.theme.SurfaceInset
+import io.github.cardeck.app.ui.components.CardeckGroupCard
+import io.github.cardeck.app.ui.components.CardeckGroupedRow
+import io.github.cardeck.app.ui.components.CardeckRowDivider
+import io.github.cardeck.app.ui.components.CardeckSectionTitle
+import io.github.cardeck.app.ui.components.CardeckSegmentedControl
+import io.github.cardeck.app.ui.components.cardeckUiColors
 import io.github.cardeck.app.ui.theme.TextPrimary
 import io.github.cardeck.app.ui.theme.TextSecondary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
+/**
+ * Clean CarDeck CarPlay-only preference panel.
+ * Legacy DesktopThemeStore, WallpaperPicker, Weather, Album, and unused MusicCard projection
+ * controls have been removed.
+ */
 @Composable
-internal fun CarUiSection() {
+internal fun CarUiSection(onOpenProjectionApps: () -> Unit = {}) {
     val context = LocalContext.current
+    val c = cardeckUiColors()
     val loadedMaps by produceState<List<MapProvider>?>(null, context) {
         value = withContext(Dispatchers.IO) { MapApps.installed(context) }
     }
@@ -70,185 +82,164 @@ internal fun CarUiSection() {
     val maps = loadedMaps.orEmpty()
     val selectedMap = MapApps.resolve(CarUiSettings.savedMap, maps)
     val musicApps = loadedMusicApps.orEmpty()
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        GlassPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
-            DesktopThemeStore()
-            PersonalWallpaperPicker()
-            if (CarUiSettings.desktopPack?.widgets?.containsKey(io.github.cardeck.app.carui.DesktopSlot.WEATHER) == true) {
-                Spacer(Modifier.height(8.dp))
-                WeatherSettings()
-            }
-            if (CarUiSettings.desktopPack?.widgets?.containsKey(io.github.cardeck.app.carui.DesktopSlot.ALBUM) == true) {
-                Spacer(Modifier.height(8.dp))
-                AlbumPicker()
-            }
-            if (!CarUiSettings.nextDesktop.fixed) {
-                Spacer(Modifier.height(8.dp))
-                SwitchRow(
-                    title = stringResource(R.string.car_nav_music_card),
-                    subtitle = stringResource(R.string.car_nav_music_card_hint),
-                    checked = CarUiSettings.navigationMusicCard,
-                    onCheckedChange = CarUiSettings::updateNavigationMusicCard,
-                )
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // ---- 1. Appearance & Layout ----
+        Column {
+            CardeckSectionTitle("外观与布局")
+            CardeckGroupCard {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("车机日夜模式", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        CardeckSegmentedControl(
+                            options = listOf(
+                                CarThemeMode.AUTO to "跟随车灯",
+                                CarThemeMode.LIGHT to "日间",
+                                CarThemeMode.DARK to "夜间",
+                            ),
+                            selected = CarUiSettings.themeMode,
+                            onSelect = CarUiSettings::updateThemeMode,
+                        )
+                    }
+                    HorizontalDivider(color = c.divider)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("驾驶位（Dock 位置）", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        CardeckSegmentedControl(
+                            options = listOf(
+                                CarDrivingMode.LEFT to "左舵（左 Dock）",
+                                CarDrivingMode.RIGHT to "右舵（右 Dock）",
+                            ),
+                            selected = if (CarUiSettings.drivingMode == CarDrivingMode.RIGHT) CarDrivingMode.RIGHT else CarDrivingMode.LEFT,
+                            onSelect = CarUiSettings::updateDrivingMode,
+                        )
+                    }
+                    HorizontalDivider(color = c.divider)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("界面缩放", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("按屏幕分辨率自适应", color = c.muted, fontSize = 11.sp)
+                        }
+                        CardeckSegmentedControl(
+                            options = listOf(
+                                CarUiScale.COMPACT to "紧凑",
+                                CarUiScale.STANDARD to "标准",
+                                CarUiScale.LARGE to "放大",
+                            ),
+                            selected = CarUiSettings.uiScale,
+                            onSelect = CarUiSettings::updateUiScale,
+                        )
+                    }
+                }
             }
         }
-        SectionLabel(text = stringResource(R.string.phone_default_apps))
-        GlassPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(stringResource(R.string.car_default_map), style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-            Spacer(Modifier.height(8.dp))
-            if (loadedMaps == null) {
-                Text(stringResource(R.string.phone_loading_installed_apps), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-            } else if (maps.isEmpty()) {
-                Text(stringResource(R.string.car_map_install), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-            } else {
-                AdaptiveChoiceGroup(
-                    hint = when (selectedMap) {
-                        MapProvider.AMAP_AUTO -> stringResource(R.string.car_amap_auto_hint)
-                        MapProvider.BAIDU -> stringResource(R.string.car_baidu_maps_hint)
-                        else -> null
-                    },
-                    options = maps.map { it to stringResource(it.labelRes) },
-                    selected = selectedMap ?: CarUiSettings.savedMap,
-                    onSelect = { CarUiSettings.updateDefaultMap(it, fromPhone = true) },
-                )
-            }
-            if (selectedMap == MapProvider.AMAP_AUTO) {
-                SwitchRow(
-                    title = stringResource(R.string.phone_amap_auto_gps),
-                    subtitle = stringResource(R.string.phone_amap_auto_gps_hint),
-                    checked = CarUiSettings.autoVehicleGps,
-                    onCheckedChange = CarUiSettings::updateAutoVehicleGps,
-                )
-            }
-            if (CarUiSettings.savedMap != CarUiSettings.defaultMap) {
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.phone_car_map_pending), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.car_default_music), style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-            Spacer(Modifier.height(8.dp))
-            if (loadedMusicApps == null) {
-                Text(stringResource(R.string.phone_loading_installed_apps), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-            } else if (musicApps.isEmpty()) {
-                Text(stringResource(R.string.car_no_music_apps), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-            } else {
+
+        // ---- 2. Default Apps ----
+        Column {
+            CardeckSectionTitle("默认应用")
+            CardeckGroupCard {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("默认导航", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    if (loadedMaps == null) {
+                        Text(stringResource(R.string.phone_loading_installed_apps), color = c.muted, fontSize = 12.sp)
+                    } else if (maps.isEmpty()) {
+                        Text(stringResource(R.string.car_map_install), color = c.muted, fontSize = 12.sp)
+                    } else {
+                        CardeckSegmentedControl(
+                            options = maps.take(4).map { it to stringResource(it.labelRes) },
+                            selected = selectedMap ?: CarUiSettings.savedMap,
+                            onSelect = { CarUiSettings.updateDefaultMap(it, fromPhone = true) },
+                        )
+                    }
+                    if (selectedMap == MapProvider.AMAP_AUTO) {
+                        SwitchRow(
+                            title = stringResource(R.string.phone_amap_auto_gps),
+                            subtitle = stringResource(R.string.phone_amap_auto_gps_hint),
+                            checked = CarUiSettings.autoVehicleGps,
+                            onCheckedChange = CarUiSettings::updateAutoVehicleGps,
+                        )
+                    }
+                    if (CarUiSettings.savedMap != CarUiSettings.defaultMap) {
+                        Text(stringResource(R.string.phone_car_map_pending), color = c.muted, fontSize = 12.sp)
+                    }
+                }
+
+                CardeckRowDivider(insetStart = 14.dp)
+
                 var choosingMusic by rememberSaveable { mutableStateOf(false) }
-                val selected = CarUiSettings.defaultMusicPackage
+                val selectedMusic = CarUiSettings.defaultMusicPackage
                 val unset = stringResource(R.string.car_unset)
-                SelectedAppRow(musicApps, selected, unset) { choosingMusic = true }
+                val musicLabel = when {
+                    selectedMusic.isBlank() -> unset
+                    else -> musicApps.firstOrNull { it.packageName == selectedMusic }?.label ?: stringResource(R.string.phone_app_currently_unavailable)
+                }
+                CardeckGroupedRow(
+                    icon = Icons.Rounded.MusicNote,
+                    iconBg = Color(0xFFFF2D55),
+                    title = "默认音乐",
+                    subtitle = musicLabel,
+                    onClick = if (musicApps.isNotEmpty()) ({ choosingMusic = true }) else null,
+                )
                 if (choosingMusic) {
                     AppSelectionDialog(
                         title = stringResource(R.string.car_default_music),
                         apps = musicApps,
                         defaultLabel = unset,
-                        selected = selected,
+                        selected = selectedMusic,
                         onDismiss = { choosingMusic = false },
                         onSelect = { pkg ->
-                            if (pkg != selected) CarUiSettings.updateDefaultMusicPackage(pkg)
+                            if (pkg != selectedMusic) CarUiSettings.updateDefaultMusicPackage(pkg)
                             choosingMusic = false
                         },
                     )
                 }
-            }
-            SwitchRow(
-                title = stringResource(R.string.car_autoplay),
-                subtitle = stringResource(R.string.car_autoplay_hint),
-                checked = CarUiSettings.autoPlayOnConnect,
-                onCheckedChange = CarUiSettings::updateAutoPlayOnConnect,
-            )
-            val audio = CarUiSettings.videoAudio
-            var confirmAudio by rememberSaveable { mutableStateOf(false) }
-            SwitchRow(
-                title = stringResource(R.string.car_video_audio),
-                subtitle = stringResource(R.string.car_video_audio_hint),
-                checked = audio.enabled,
-                onCheckedChange = {
-                    if (it && audio == VideoAudioPreference.UNCONFIRMED) confirmAudio = true
-                    else CarUiSettings.updateVideoAudio(it)
-                },
-            )
-            if (confirmAudio && audio == VideoAudioPreference.UNCONFIRMED) {
-                AlertDialog(
-                    onDismissRequest = { confirmAudio = false },
-                    title = { Text(stringResource(R.string.car_video_audio_disclaimer)) },
-                    text = { Text(stringResource(R.string.car_video_audio_terms)) },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            confirmAudio = false
-                            CarUiSettings.updateVideoAudio(true, agreed = true)
-                        }) { Text(stringResource(R.string.car_video_audio_agree)) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { confirmAudio = false }) { Text(stringResource(R.string.phone_cancel)) }
-                    },
+
+                CardeckRowDivider()
+                CardeckGroupedRow(
+                    icon = Icons.Rounded.Apps,
+                    iconBg = Color(0xFF30D158),
+                    title = "自定义投屏应用",
+                    subtitle = stringResource(R.string.phone_selected_apps_count, CarUiSettings.projectionPackages.size),
+                    onClick = onOpenProjectionApps,
                 )
+
+                CardeckRowDivider(insetStart = 14.dp)
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                    SwitchRow(
+                        title = stringResource(R.string.car_autoplay),
+                        subtitle = stringResource(R.string.car_autoplay_hint),
+                        checked = CarUiSettings.autoPlayOnConnect,
+                        onCheckedChange = CarUiSettings::updateAutoPlayOnConnect,
+                    )
+                    val audio = CarUiSettings.videoAudio
+                    var confirmAudio by rememberSaveable { mutableStateOf(false) }
+                    SwitchRow(
+                        title = stringResource(R.string.car_video_audio),
+                        subtitle = stringResource(R.string.car_video_audio_hint),
+                        checked = audio.enabled,
+                        onCheckedChange = {
+                            if (it && audio == VideoAudioPreference.UNCONFIRMED) confirmAudio = true
+                            else CarUiSettings.updateVideoAudio(it)
+                        },
+                    )
+                    if (confirmAudio && audio == VideoAudioPreference.UNCONFIRMED) {
+                        AlertDialog(
+                            onDismissRequest = { confirmAudio = false },
+                            title = { Text(stringResource(R.string.car_video_audio_disclaimer)) },
+                            text = { Text(stringResource(R.string.car_video_audio_terms)) },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    confirmAudio = false
+                                    CarUiSettings.updateVideoAudio(true, agreed = true)
+                                }) { Text(stringResource(R.string.car_video_audio_agree)) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { confirmAudio = false }) { Text(stringResource(R.string.phone_cancel)) }
+                            },
+                        )
+                    }
+                }
             }
         }
-
-        SectionLabel(text = stringResource(R.string.car_music_card_mode))
-        GlassPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
-            MusicCardSettings(musicApps)
-        }
-    }
-}
-
-@Composable
-private fun MusicCardSettings(musicApps: List<MusicApps.Entry>) {
-    var choosingApp by rememberSaveable { mutableStateOf(false) }
-    AdaptiveChoiceGroup(
-        options = listOf(
-            MusicCardMode.INFO to stringResource(R.string.car_music_info),
-            MusicCardMode.PROJECTION to stringResource(R.string.car_music_project),
-        ),
-        selected = CarUiSettings.musicCardMode,
-        onSelect = { mode ->
-            if (mode == MusicCardMode.PROJECTION) choosingApp = true
-            else CarUiSettings.updateMusicCardMode(mode)
-        },
-    )
-    val projecting = CarUiSettings.musicCardMode == MusicCardMode.PROJECTION
-    if (!projecting && !choosingApp) return
-
-    val apps = rememberMusicCardCandidates(musicApps)
-    val selected = CarUiSettings.musicCardProjectionPackage
-    val follow = stringResource(R.string.car_music_follow)
-    if (projecting) {
-        Spacer(Modifier.height(8.dp))
-        SelectedAppRow(apps, selected, follow) { choosingApp = true }
-    }
-    if (choosingApp) {
-        AppSelectionDialog(
-            title = stringResource(R.string.car_music_project),
-            hint = stringResource(R.string.car_music_project_hint),
-            apps = apps,
-            defaultLabel = follow,
-            selected = selected,
-            onDismiss = { choosingApp = false },
-            onSelect = { pkg ->
-                // Resolve the target before enabling projection so the old app never starts.
-                if (pkg != selected) CarUiSettings.updateMusicCardProjectionPackage(pkg)
-                if (!projecting) CarUiSettings.updateMusicCardMode(MusicCardMode.PROJECTION)
-                choosingApp = false
-            },
-        )
-    }
-}
-
-@Composable
-private fun SelectedAppRow(
-    apps: List<MusicApps.Entry>,
-    selected: String,
-    defaultLabel: String,
-    onClick: () -> Unit,
-) {
-    val current = apps.firstOrNull { it.packageName == selected }
-    val label = when {
-        selected.isBlank() -> defaultLabel
-        current != null -> current.label
-        else -> stringResource(R.string.phone_app_currently_unavailable)
-    }
-    SettingsSelectionRow(value = label, onClick = onClick) {
-        current?.icon?.let { Image(it.asImageBitmap(), null, Modifier.size(26.dp)) }
     }
 }
 
@@ -259,24 +250,21 @@ internal fun SettingsSelectionRow(
     caption: String? = null,
     leading: (@Composable () -> Unit)? = null,
 ) {
+    val c = cardeckUiColors()
     Row(
-        Modifier.fillMaxWidth().liquidSurface(14.dp, SurfaceInset, StrokeGlass)
+        Modifier.fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         leading?.invoke()
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (caption != null) {
-                Text(caption, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-            Text(
-                value, color = TextPrimary, style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
+        Column(Modifier.weight(1f)) {
+            if (caption != null) Text(caption, color = c.muted, fontSize = 11.sp)
+            Text(value, color = c.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, tint = TextSecondary)
+        Icon(Icons.Rounded.ArrowDropDown, null, tint = c.muted)
     }
 }
 
@@ -296,8 +284,9 @@ private fun AppSelectionDialog(
         title = { Text(title) },
         text = {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp).selectableGroup()) {
-                if (hint != null) item { Text(hint, style = MaterialTheme.typography.bodySmall) }
+                if (hint != null) item { Text(hint, style = MaterialTheme.typography.bodySmall, color = TextSecondary) }
                 items(options, key = { it.first }) { (pkg, label) ->
+                    val app = apps.firstOrNull { it.packageName == pkg }
                     Row(
                         Modifier.fillMaxWidth()
                             .selectable(selected == pkg, role = Role.RadioButton, onClick = { onSelect(pkg) })
@@ -306,11 +295,14 @@ private fun AppSelectionDialog(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         RadioButton(selected = selected == pkg, onClick = null)
-                        Text(label, style = MaterialTheme.typography.bodyLarge)
+                        app?.icon?.let { Image(it.asImageBitmap(), null, Modifier.size(26.dp)) }
+                        Text(label, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.phone_cancel)) } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.phone_cancel)) }
+        },
     )
 }

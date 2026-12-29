@@ -3,6 +3,8 @@ package io.github.cardeck.app.ui.screens
 
 import androidx.compose.ui.res.stringResource
 import io.github.cardeck.app.R
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +65,38 @@ import io.github.cardeck.app.ui.theme.TextSecondary
  * 部分接收端会核对 iAP2、mDNS 上报的身份与蓝牙配对地址。
  * 未收到车机邀请时，可填写本机真实蓝牙地址后重新连接。
  */
+@Composable
+internal fun IdentityRow() {
+    var dialogVisible by remember { mutableStateOf(false) }
+    val version = SettingsRevision.value
+    val saved = remember(version) { SettingsStore.savedPhoneMac.selection() }
+    val c = io.github.cardeck.app.ui.components.cardeckUiColors()
+    io.github.cardeck.app.ui.components.CardeckGroupedRow(
+        icon = androidx.compose.material.icons.Icons.Rounded.Lock,
+        iconBg = Color(0xFF5E5CE6),
+        title = "本机蓝牙 MAC",
+        subtitle = "正常连接时无需手动填写",
+        trailingText = saved.address ?: "自动",
+        onClick = { dialogVisible = true },
+    )
+    if (dialogVisible) {
+        ManualBtMacDialog(
+            initial = saved.address.orEmpty(),
+            onDismiss = { dialogVisible = false },
+            onCleared = {
+                SettingsStore.manualBtMac = null
+                CarDeckRepo.refreshSystemState()
+                dialogVisible = false
+            },
+            onSaved = { value ->
+                SettingsStore.manualBtMac = value
+                CarDeckRepo.refreshSystemState()
+                dialogVisible = false
+            },
+        )
+    }
+}
+
 @Composable
 internal fun IdentitySection() {
     var dialogVisible by remember { mutableStateOf(false) }

@@ -416,11 +416,6 @@ fun HomeScreen(
                     io.github.cardeck.app.carui.MusicBridge.openAccessSettings(context)
                 },
             )
-            CarSourceSection(
-                startup = startup,
-                onRefreshSetup = onRefreshSetup,
-                connected = connected || negotiating,
-            )
             for ((label, action) in startup.radioSettingsEntries()) {
                 CapsuleButton(
                     stringResource(label),

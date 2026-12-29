@@ -187,9 +187,7 @@ fun DiagnosticsScreen(
         modifier = modifier
             .fillMaxSize()
             .padding(
-                start = 16.dp,
-                end = 16.dp,
-                top = 12.dp,
+                top = 4.dp,
                 bottom = LocalFloatingNavBarClearance.current,
             ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -512,7 +510,7 @@ private fun SearchAndFilterBar(
             FilterChipPill(
                 label = stringResource(R.string.phone_log_filter_all),
                 selected = filter == LogFilter.ALL,
-                accent = ElectricCyan,
+                accent = io.github.cardeck.app.ui.components.cardeckUiColors().blue,
                 onClick = { onFilterChange(LogFilter.ALL) },
             )
             FilterChipPill(
@@ -595,11 +593,10 @@ private fun LogConsoleCard(
         }
     }
 
-    GlassPanel(
+    io.github.cardeck.app.ui.components.CardeckGroupCard(
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
             if (entries.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxSize(),

@@ -13,6 +13,13 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class CarThemeMode { AUTO, LIGHT, DARK }
 
+enum class CarUiScale(val factor: Float) {
+    COMPACT(0.88f), STANDARD(1.0f), LARGE(1.12f);
+    companion object {
+        fun fromPreference(value: String?) = entries.firstOrNull { it.name == value } ?: STANDARD
+    }
+}
+
 /** 音乐卡内容：信息卡（媒体会话）还是投屏某个 App 的原生界面。 */
 enum class MusicCardMode {
     INFO, PROJECTION;
@@ -136,6 +143,8 @@ object CarUiSettings {
     internal val themeModeFlow = _themeModeFlow.asStateFlow()
     internal var drivingMode: CarDrivingMode by mutableStateOf(CarDrivingMode.AUTO)
         private set
+    var uiScale: CarUiScale by mutableStateOf(CarUiScale.STANDARD)
+        private set
     var wallpaper: CarWallpaper by mutableStateOf(CarWallpaper.GUANGYING)
         private set
     var navigationMusicCard by mutableStateOf(true)
@@ -178,6 +187,7 @@ object CarUiSettings {
         }.getOrDefault(CarThemeMode.AUTO)
         _themeModeFlow.value = themeMode
         drivingMode = CarDrivingMode.fromPreference(p.getString("driving_mode", null))
+        uiScale = CarUiScale.fromPreference(p.getString("ui_scale", null))
         wallpaper = CarWallpapers.fromId(p.getString("wallpaper", CarWallpaper.GUANGYING.id))
         musicCardMode = MusicCardMode.fromPreference(p.getString("music_card_mode", null))
         musicCardProjectionPackage = p.getString("music_card_projection_package", "").orEmpty()
@@ -264,6 +274,11 @@ object CarUiSettings {
         val selected = if (enabled) projectionPackages + packageName else projectionPackages - packageName
         projectionPackages = selected
         prefs?.edit()?.putStringSet("projection_packages", selected)?.apply()
+    }
+
+    fun updateUiScale(scale: CarUiScale) {
+        uiScale = scale
+        prefs?.edit()?.putString("ui_scale", scale.name)?.apply()
     }
 
     internal fun recordRecentProjection(packageName: String, dockMusicPackage: String) {

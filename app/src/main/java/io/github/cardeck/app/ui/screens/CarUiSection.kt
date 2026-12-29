@@ -84,7 +84,7 @@ internal fun CarUiSection() {
     }
     val loadedCuratedExtras by produceState<List<MusicApps.Entry>>(emptyList(), context) {
         value = withContext(Dispatchers.IO) {
-            listOfNotNull(ProjectionApps.weChat(context)) + ShortVideoApps.installed(context)
+            listOfNotNull(ProjectionApps.weChat(context))
         }
     }
     val maps = loadedMaps.orEmpty().filterNot { it == MapProvider.AMAP_AUTO }

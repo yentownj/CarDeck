@@ -1,6 +1,7 @@
-@file:Suppress("DEPRECATION")   // 平台 API / 旧图标名已废弃但当前无替代，统一在此抑制
+@file:Suppress("DEPRECATION")
 package io.github.cardeck.app.carui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,427 +12,291 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.semantics.Role
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Navigation
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material3.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.cardeck.app.R
 import io.github.cardeck.app.ui.components.GlassSwitch
-import io.github.cardeck.app.ui.theme.LocalAppPalette
 
-private enum class SettingsSection(val title: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    MEDIA(R.string.car_settings_media, Icons.Rounded.MusicNote),
-    NAVIGATION(R.string.car_navigation, Icons.Rounded.Navigation),
-    APPEARANCE(R.string.car_settings_appearance, Icons.Rounded.Palette),
-    DRIVER(R.string.car_driver_side, Icons.Rounded.DirectionsCar),
+private enum class CarPlaySettingsTab(val title: String, val icon: ImageVector) {
+    APPEARANCE("外观与布局", Icons.Rounded.Palette),
+    NAVIGATION("导航", Icons.Rounded.Navigation),
+    MUSIC("音乐与音频", Icons.Rounded.MusicNote),
 }
 
+/**
+ * Clean Apple CarPlay-style in-car settings screen.
+ * Removes legacy Theme/Wallpaper, MusicCard projection mode, and broken dropdown rows.
+ */
 @Composable
 fun CarSettingsPage(
-    modifier: Modifier, musicListsAllowed: Boolean, players: List<MusicApps.Entry>,
-    candidates: List<MusicApps.Entry>, onBack: () -> Unit,
+    modifier: Modifier,
+    musicListsAllowed: Boolean,
+    players: List<MusicApps.Entry>,
+    candidates: List<MusicApps.Entry>,
+    onBack: () -> Unit,
 ) {
-    var section by remember { mutableStateOf(SettingsSection.MEDIA) }
-    androidx.activity.compose.BackHandler(onBack = onBack)
-    BoxWithConstraints(modifier.fillMaxSize().carGlass(22.dp, CarGlass.Page).padding(10.dp)) {
-        val compact = maxWidth < 480.dp
-        val menuWidth = if (compact) 76.dp else (maxWidth * .25f).coerceIn(144.dp, 212.dp)
-        Row(Modifier.fillMaxSize()) {
-            Column(Modifier.width(menuWidth).fillMaxHeight()) {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onBack)
-                        .heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
-                ) {
-                    if (!compact) Spacer(Modifier.width(10.dp))
-                    Icon(Icons.Rounded.ArrowBack, carString(R.string.car_back), tint = CarInk, modifier = Modifier.size(28.dp))
-                    if (!compact) {
-                        Spacer(Modifier.width(10.dp))
-                        Text(carString(R.string.car_settings), color = CarInk, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                SettingsMenu(section, compact) { section = it }
-            }
-            VerticalDivider(Modifier.padding(horizontal = if (compact) 6.dp else 12.dp, vertical = 6.dp),
-                color = CarMuted.copy(alpha = .20f))
-            key(section) {
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    when (section) {
-                        SettingsSection.MEDIA -> MediaSettings(musicListsAllowed, players, candidates)
-                        SettingsSection.NAVIGATION -> NavigationSettings()
-                        SettingsSection.APPEARANCE -> AppearanceSettings()
-                        SettingsSection.DRIVER -> DriverSettings()
-                    }
-                }
-            }
-        }
-    }
-}
+    val dark = CarDark
+    val panelBg = if (dark) Color(0xE61A1F2B) else Color(0xF5FFFFFF)
+    val railBg = if (dark) Color(0x66000000) else Color(0x0D0F172A)
+    val borderCol = if (dark) Color(0x22FFFFFF) else Color(0x1C0F172A)
+    val ink = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val muted = if (dark) Color(0xFFA8B3C7) else Color(0xFF475569)
+    val blue = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF)
+    val chipBg = if (dark) Color(0x1CFFFFFF) else Color(0x120F172A)
+    val divCol = if (dark) Color(0x18FFFFFF) else Color(0x120F172A)
 
-@Composable
-private fun SettingsMenu(section: SettingsSection, compact: Boolean, select: (SettingsSection) -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        SettingsSection.entries.forEach { item ->
-            val selected = section == item
-            val shape = if (selected) Modifier.carGlass(14.dp, CarGlass.Selected) else Modifier
-            val tab = Modifier.fillMaxWidth().then(shape).clip(RoundedCornerShape(14.dp))
-                .selectable(selected, role = Role.Tab) { select(item) }
-                .heightIn(min = 52.dp)
-            val label = carString(item.title)
-            val color = if (selected) CarAccent else CarInk
-            val weight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-            if (compact) {
-                Column(tab.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(item.icon, null, tint = color, modifier = Modifier.size(22.dp))
-                    Text(label, color = color, fontSize = 13.sp, fontWeight = weight,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
-            } else {
-                Row(tab.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(item.icon, null, tint = if (selected) CarAccent else CarMuted, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(label, color = color, fontSize = 17.sp, fontWeight = weight)
-                }
-            }
-        }
-    }
-}
+    var tab by remember { mutableStateOf(CarPlaySettingsTab.APPEARANCE) }
+    BackHandler(onBack = onBack)
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun DriverSettings() {
-    SettingsGroup(carString(R.string.car_driver_side)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            CarDrivingMode.entries.forEach { mode ->
-                FilterChip(
-                    selected = mode == CarUiSettings.drivingMode,
-                    onClick = { CarUiSettings.updateDrivingMode(mode) },
-                    label = { Text(carString(mode.labelRes), fontSize = 16.sp) },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                )
-            }
-        }
-        Text(carString(R.string.car_driver_side_hint), color = CarMuted, fontSize = 12.sp)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun NavigationSettings() {
-    val maps = MapApps.installed(androidx.compose.ui.platform.LocalContext.current).filterNot { it == MapProvider.AMAP_AUTO }
-    val selectedMap = MapApps.resolve(CarUiSettings.defaultMap, maps)
-    SettingsGroup(carString(R.string.car_navigation)) {
-        Text(carString(R.string.car_default_map), color = CarInk, fontSize = 16.sp)
-        Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            maps.forEach { provider ->
-                FilterChip(
-                    selected = provider == selectedMap,
-                    onClick = { CarUiSettings.updateDefaultMap(provider) },
-                    label = { Text(carString(provider.labelRes), fontSize = 16.sp) },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                )
-            }
-        }
-        Text(
-            when (maps.size) {
-                0 -> carString(R.string.car_map_install)
-                1 -> carString(R.string.car_current_map, carString(maps.first().labelRes))
-                else -> carString(R.string.car_switch_map_hint)
-            }, color = CarMuted, fontSize = 12.sp,
-        )
-        if (selectedMap == MapProvider.BAIDU) {
-            Text(carString(R.string.car_baidu_maps_hint), color = CarMuted, fontSize = 12.sp)
-        }
-        if (selectedMap?.usesCarInterface == true) {
-            Spacer(Modifier.height(8.dp))
-            HorizontalDivider(color = CarMuted.copy(alpha = .18f))
-            Spacer(Modifier.height(12.dp))
-            Text(carString(R.string.car_cruise_mode), color = CarInk, fontSize = 16.sp)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                carString(R.string.car_cruise_mode_hint),
-                color = CarMuted, fontSize = 14.sp,
-            )
-        }
-    }
-}
-
-@Composable
-private fun MediaSettings(musicListsAllowed: Boolean, players: List<MusicApps.Entry>, candidates: List<MusicApps.Entry>) {
-    SettingsGroup(carString(R.string.car_music)) {
-        SettingSwitch(
-            title = carString(R.string.car_autoplay),
-            subtitle = carString(R.string.car_autoplay_hint),
-            checked = CarUiSettings.autoPlayOnConnect,
-            onCheckedChange = { CarUiSettings.updateAutoPlayOnConnect(it) },
-        )
-        HorizontalDivider(color = CarMuted.copy(alpha = .18f))
-        if (musicListsAllowed) {
-            DefaultMusicPicker(players)
-            HorizontalDivider(color = CarMuted.copy(alpha = .18f))
-        }
-        val audio = CarUiSettings.videoAudio
-        var confirmAudio by remember { mutableStateOf(false) }
-        SettingSwitch(
-            title = carString(R.string.car_video_audio),
-            subtitle = carString(R.string.car_video_audio_hint),
-            checked = audio.enabled,
-            onCheckedChange = {
-                if (it && audio == VideoAudioPreference.UNCONFIRMED) confirmAudio = true
-                else CarUiSettings.updateVideoAudio(it)
-            },
-        )
-        // Keep confirmation inside the projected display, including on small head units.
-        if (confirmAudio && audio == VideoAudioPreference.UNCONFIRMED) {
-            Text(carString(R.string.car_video_audio_disclaimer), color = CarInk, fontSize = 16.sp)
-            Text(carString(R.string.car_video_audio_terms), color = CarInk, fontSize = 14.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { confirmAudio = false }) { Text(carString(R.string.car_cancel), color = CarInk) }
-                Button(onClick = {
-                    confirmAudio = false
-                    CarUiSettings.updateVideoAudio(true, agreed = true)
-                }) { Text(carString(R.string.car_video_audio_agree)) }
-            }
-        }
-    }
-    if (musicListsAllowed) SettingsGroup(carString(R.string.car_music_card_mode)) {
-        MusicCardModePicker(mutedColor = CarMuted, candidates = candidates)
-    }
-}
-
-@Composable
-private fun DefaultMusicPicker(installed: List<MusicApps.Entry>) {
-    var musicPicker by remember { mutableStateOf(false) }
-    MusicDefaultRow(
-        installed = installed,
-        current = CarUiSettings.defaultMusicPackage,
-        expanded = musicPicker,
-        onToggle = { musicPicker = !musicPicker },
-    )
-    if (musicPicker) {
-        Spacer(Modifier.height(8.dp))
-        installed.forEach { app ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable {
-                        CarUiSettings.updateDefaultMusicPackage(app.packageName)
-                        musicPicker = false
-                    }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (app.icon != null) {
-                    Image(app.icon.asImageBitmap(), null, Modifier.size(32.dp).clip(CircleShape),
-                        contentScale = ContentScale.Crop)
-                } else {
-                    Icon(Icons.Rounded.MusicNote, null, tint = CarInk, modifier = Modifier.size(26.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Text(app.label, color = CarInk, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                if (app.packageName == CarUiSettings.defaultMusicPackage) {
-                    Icon(Icons.Rounded.Check, carString(R.string.car_current_default), tint = CarAccent, modifier = Modifier.size(22.dp))
-                }
-            }
-        }
-        if (installed.isEmpty()) {
-            Text(carString(R.string.car_no_music_apps), color = CarMuted, fontSize = 13.sp,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AppearanceSettings() {
-    SettingsGroup(carString(R.string.car_theme)) {
-        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AppearanceButton(carString(R.string.car_light), Icons.Rounded.LightMode, CarUiSettings.themeMode == CarThemeMode.LIGHT,
-                Modifier.weight(1f)) { CarUiSettings.updateThemeMode(CarThemeMode.LIGHT) }
-            AppearanceButton(carString(R.string.car_dark), Icons.Rounded.DarkMode, CarUiSettings.themeMode == CarThemeMode.DARK,
-                Modifier.weight(1f)) { CarUiSettings.updateThemeMode(CarThemeMode.DARK) }
-            AppearanceButton(carString(R.string.car_auto), Icons.Rounded.DarkMode, CarUiSettings.themeMode == CarThemeMode.AUTO,
-                Modifier.weight(1f)) { CarUiSettings.updateThemeMode(CarThemeMode.AUTO) }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            carString(R.string.car_theme_hint),
-            color = CarMuted, fontSize = 12.sp,
-        )
-    }
-}
-
-@Composable
-private fun WallpaperPicker() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val mode = CarUiSettings.themeMode
-    val split = mode == CarThemeMode.AUTO
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        CarWallpaper.entries.forEach { wallpaper ->
-            val selected = CarUiSettings.wallpaper == wallpaper
-            val day = remember(wallpaper) { CarWallpapers.load(context, wallpaper, dark = false) }
-            val night = remember(wallpaper) { CarWallpapers.load(context, wallpaper, dark = true) }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clickable { CarUiSettings.updateWallpaper(wallpaper) },
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(72.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(
-                            width = if (selected) 2.dp else 1.dp,
-                            color = if (selected) Color(0xFF2F80ED) else CarMuted.copy(alpha = .25f),
-                            shape = RoundedCornerShape(12.dp),
-                        )
-                        .background(CarMuted.copy(alpha = .12f)),
-                ) {
-                    if (split) {
-                        // 自动模式：一张卡里同时展示白天/暗夜两半，和 CarLife 壁纸页一致。
-                        Row(Modifier.fillMaxSize()) {
-                            day?.let {
-                                Image(it.asImageBitmap(), carString(R.string.car_wallpaper_day, carString(wallpaper.labelRes)),
-                                    Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop)
-                            }
-                            night?.let {
-                                Image(it.asImageBitmap(), carString(R.string.car_wallpaper_night, carString(wallpaper.labelRes)),
-                                    Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop)
-                            }
-                        }
-                    } else {
-                        val preview = if (mode == CarThemeMode.LIGHT) day else night
-                        preview?.let {
-                            Image(it.asImageBitmap(), carString(wallpaper.labelRes), Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop)
-                        }
-                    }
-                    if (selected) {
-                        Box(
-                            Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp)
-                                .clip(CircleShape).background(Color(0xFF2F80ED)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Rounded.Check, carString(R.string.car_selected), tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    carString(wallpaper.labelRes),
-                    color = if (selected) Color(0xFF2F80ED) else CarMuted,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().carGlass(16.dp, CarGlass.Group).padding(14.dp)) {
-        Text(title, color = CarMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(8.dp))
-        content()
-    }
-}
-
-@Composable
-private fun SettingSwitch(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = CarInk, fontSize = 16.sp)
-            Text(subtitle, color = CarMuted, fontSize = 12.sp)
-        }
-        val base = LocalAppPalette.current
-        val style = LocalDesktopStyle.current
-        val palette = remember(base, style) {
-            if (style == DesktopStyle.LIQUID) base else style.palette(base.dark).let {
-                base.copy(accent = it.accent, onAccent = it.background, secondaryText = it.muted)
-            }
-        }
-        CompositionLocalProvider(LocalAppPalette provides palette) { GlassSwitch(checked, onCheckedChange) }
-    }
-}
-
-@Composable
-private fun MusicDefaultRow(
-    installed: List<MusicApps.Entry>,
-    current: String,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-) {
-    val label = installed.firstOrNull { it.packageName == current }?.label ?: carString(R.string.car_unset)
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onToggle)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Rounded.MusicNote, null, tint = Color(0xFF8B6CFF), modifier = Modifier.size(28.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(carString(R.string.car_default_music), color = CarInk, fontSize = 16.sp)
-            Text(label, color = CarMuted, fontSize = 12.sp)
-        }
-        Text(if (expanded) carString(R.string.car_collapse) else carString(R.string.car_choose), color = CarAccent, fontSize = 13.sp)
-    }
-}
-
-@Composable
-private fun AppearanceButton(
-    text: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
     Row(
         modifier
-            .heightIn(min = 48.dp)
-            .carGlass(12.dp, if (selected) CarGlass.Selected else CarGlass.Control)
-            .selectable(selected, role = Role.RadioButton, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+            .fillMaxSize()
+            .clip(RoundedCornerShape(20.dp))
+            .background(panelBg)
+            .border(0.75.dp, borderCol, RoundedCornerShape(20.dp)),
     ) {
-        Icon(icon, null, tint = if (selected) CarAccent else CarMuted, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(text, color = if (selected) CarAccent else CarInk, fontSize = 14.sp)
+        // Left navigation rail
+        Column(
+            Modifier.width(156.dp)
+                .fillMaxHeight()
+                .background(railBg)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Rounded.ChevronLeft, "返回", tint = blue, modifier = Modifier.size(22.dp))
+                Text("设置", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(4.dp))
+            CarPlaySettingsTab.entries.forEach { item ->
+                val selected = item == tab
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) blue else Color.Transparent)
+                        .clickable { tab = item }
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                ) {
+                    Icon(item.icon, null, tint = if (selected) Color.White else muted, modifier = Modifier.size(19.dp))
+                    Text(
+                        item.title,
+                        color = if (selected) Color.White else ink,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        // Right detail pane
+        Column(
+            Modifier.weight(1f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(tab.title, color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+
+            when (tab) {
+                CarPlaySettingsTab.APPEARANCE -> {
+                    CarSettingOptionGroup(
+                        title = "车机日夜模式",
+                        options = listOf(
+                            CarThemeMode.AUTO to "跟随车灯",
+                            CarThemeMode.LIGHT to "日间",
+                            CarThemeMode.DARK to "夜间",
+                        ),
+                        selected = CarUiSettings.themeMode,
+                        onSelect = CarUiSettings::updateThemeMode,
+                        ink = ink, muted = muted, chipBg = chipBg, blue = blue,
+                    )
+                    HorizontalDivider(color = divCol)
+                    CarSettingOptionGroup(
+                        title = "驾驶位（Dock 位置）",
+                        options = listOf(
+                            CarDrivingMode.LEFT to "左舵（左 Dock）",
+                            CarDrivingMode.RIGHT to "右舵（右 Dock）",
+                        ),
+                        selected = if (CarUiSettings.drivingMode == CarDrivingMode.RIGHT) CarDrivingMode.RIGHT else CarDrivingMode.LEFT,
+                        onSelect = CarUiSettings::updateDrivingMode,
+                        ink = ink, muted = muted, chipBg = chipBg, blue = blue,
+                    )
+                    HorizontalDivider(color = divCol)
+                    CarSettingOptionGroup(
+                        title = "界面缩放",
+                        options = listOf(
+                            CarUiScale.COMPACT to "紧凑",
+                            CarUiScale.STANDARD to "标准",
+                            CarUiScale.LARGE to "放大",
+                        ),
+                        selected = CarUiSettings.uiScale,
+                        onSelect = CarUiSettings::updateUiScale,
+                        ink = ink, muted = muted, chipBg = chipBg, blue = blue,
+                    )
+                }
+
+                CarPlaySettingsTab.NAVIGATION -> {
+                    val context = LocalContext.current
+                    val maps = remember(context) {
+                        MapApps.installed(context).filterNot { it == MapProvider.AMAP_AUTO }
+                    }
+                    if (maps.isEmpty()) {
+                        Text("未检测到已支持的导航应用", color = muted, fontSize = 14.sp)
+                    } else {
+                        val selectedMap = MapApps.resolve(CarUiSettings.savedMap, maps) ?: maps.first()
+                        Text("默认导航", color = muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(chipBg),
+                        ) {
+                            maps.forEachIndexed { idx, provider ->
+                                if (idx > 0) HorizontalDivider(Modifier.padding(start = 14.dp), color = divCol)
+                                val active = provider == selectedMap
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .clickable { CarUiSettings.updateDefaultMap(provider) }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        carString(provider.labelRes),
+                                        color = ink,
+                                        fontSize = 15.sp,
+                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                    if (active) Icon(Icons.Rounded.Check, null, tint = blue, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                CarPlaySettingsTab.MUSIC -> {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(chipBg)
+                            .clickable { CarUiSettings.updateAutoPlayOnConnect(!CarUiSettings.autoPlayOnConnect) }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text("连接后自动播放", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text("进入车机后自动恢复音乐", color = muted, fontSize = 12.sp)
+                        }
+                        GlassSwitch(checked = CarUiSettings.autoPlayOnConnect, onCheckedChange = null)
+                    }
+
+                    if (musicListsAllowed && players.isNotEmpty()) {
+                        Text("默认音乐播放器", color = muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        val selectedPkg = CarUiSettings.defaultMusicPackage
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(chipBg),
+                        ) {
+                            players.forEachIndexed { idx, app ->
+                                if (idx > 0) HorizontalDivider(Modifier.padding(start = 50.dp), color = divCol)
+                                val active = app.packageName == selectedPkg
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .clickable { CarUiSettings.updateDefaultMusicPackage(app.packageName) }
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    app.icon?.let {
+                                        Image(it.asImageBitmap(), null, Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)))
+                                    } ?: Box(Modifier.size(28.dp).clip(CircleShape).background(blue.copy(alpha = 0.2f)))
+                                    Text(
+                                        app.label,
+                                        color = ink,
+                                        fontSize = 15.sp,
+                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (active) Icon(Icons.Rounded.Check, null, tint = blue, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> CarSettingOptionGroup(
+    title: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    ink: Color,
+    muted: Color,
+    chipBg: Color,
+    blue: Color,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(chipBg)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            options.forEach { (value, label) ->
+                val active = value == selected
+                Box(
+                    Modifier.weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (active) blue else Color.Transparent)
+                        .clickable { onSelect(value) }
+                        .padding(vertical = 10.dp, horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        color = if (active) Color.White else ink,
+                        fontSize = 13.sp,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
     }
 }

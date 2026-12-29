@@ -1,28 +1,27 @@
-﻿@file:Suppress("DEPRECATION")   // Icons.Rounded.ArrowBack 建议换 AutoMirrored 版，本文件暂保留
-package io.github.cardeck.app.carui
+﻿package io.github.cardeck.app.carui
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,74 +30,87 @@ import io.github.cardeck.app.R
 
 @Composable
 fun CarAboutPage(modifier: Modifier = Modifier, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val pm = context.packageManager
-    val appInfo = context.applicationInfo
-    val label = remember { pm.getApplicationLabel(appInfo).toString() }
-    val icon = remember { drawableToBitmap(appInfo.loadIcon(pm), 128) }
+    val dark = CarDark
+    val panelBg = if (dark) Color(0xE61A1F2B) else Color(0xF5FFFFFF)
+    val borderCol = if (dark) Color(0x22FFFFFF) else Color(0x1C0F172A)
+    val ink = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val muted = if (dark) Color(0xFFA8B3C7) else Color(0xFF475569)
+    val blue = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF)
+    val chipBg = if (dark) Color(0x1CFFFFFF) else Color(0x0D0F172A)
+    val divCol = if (dark) Color(0x18FFFFFF) else Color(0x120F172A)
+
+    BackHandler(onBack = onBack)
 
     Column(
         modifier
-            .fillMaxWidth()
-            .carGlass(22.dp, CarGlass.Page)
+            .fillMaxSize()
+            .clip(RoundedCornerShape(20.dp))
+            .background(panelBg)
+            .border(0.75.dp, borderCol, RoundedCornerShape(20.dp))
             .verticalScroll(rememberScrollState())
-            .padding(26.dp),
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Rounded.ArrowBack, carString(R.string.car_back), tint = CarInk, modifier = Modifier.size(26.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.ChevronLeft, "返回", tint = blue, modifier = Modifier.size(22.dp))
+                Text("返回", color = blue, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
-            Spacer(Modifier.width(8.dp))
-            Text(carString(R.string.car_about), color = CarInk, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
         }
 
-        Spacer(Modifier.height(18.dp))
-        Column(
-            Modifier.fillMaxWidth().carGlass(18.dp, CarGlass.Group).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Box(
+            Modifier.size(72.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(
+                    Brush.linearGradient(
+                        0f to Color(0xFF1E9BFF),
+                        0.55f to Color(0xFF0A66FF),
+                        1f to Color(0xFF08245E),
+                    ),
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            icon?.let {
-                Image(it.asImageBitmap(), carString(R.string.car_app_icon),
-                    Modifier.size(96.dp).clip(RoundedCornerShape(22.dp)))
-                Spacer(Modifier.height(14.dp))
-            }
-            Text(label, color = CarInk, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
-            Text(carString(R.string.car_home_description), color = CarMuted, fontSize = 13.sp)
-            Spacer(Modifier.height(18.dp))
-            AboutRow(carString(R.string.car_version), BuildConfig.VERSION_NAME)
-            AboutRow(carString(R.string.car_version_code), BuildConfig.VERSION_CODE.toString())
-            AboutRow(carString(R.string.car_author), carString(R.string.app_author))
-            AboutRow(carString(R.string.car_project), carString(R.string.app_repo))
-            AboutRow(carString(R.string.car_package_name), context.packageName)
+            Image(
+                painter = painterResource(R.drawable.ic_cardeck_fg),
+                contentDescription = "CarDeck",
+                modifier = Modifier.fillMaxSize().scale(1.26f),
+            )
         }
         Spacer(Modifier.height(10.dp))
-        Text(
-            carString(R.string.car_about_notice),
-            color = CarMuted, fontSize = 12.sp,
-        )
+        Text("CarDeck", color = ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("v${BuildConfig.VERSION_NAME} · 开源无线 CarPlay 伴侣", color = muted, fontSize = 13.sp)
+        Spacer(Modifier.height(16.dp))
+
+        Column(
+            Modifier.widthIn(max = 460.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(chipBg),
+        ) {
+            CarAboutRow("版本", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", ink, muted)
+            HorizontalDivider(Modifier.padding(start = 14.dp), color = divCol)
+            CarAboutRow("GitHub", "github.com/yentownj/CarDeck", ink, muted)
+            HorizontalDivider(Modifier.padding(start = 14.dp), color = divCol)
+            CarAboutRow("Gitee", "gitee.com/yentown/CarDeck", ink, muted)
+            HorizontalDivider(Modifier.padding(start = 14.dp), color = divCol)
+            CarAboutRow("上游致谢", "fw867/hypercar · GPL v3", ink, muted)
+        }
     }
 }
 
 @Composable
-private fun AboutRow(label: String, value: String) {
+private fun CarAboutRow(label: String, value: String, ink: Color, muted: Color) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 7.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = CarMuted, fontSize = 14.sp, modifier = Modifier.width(76.dp))
-        Text(value, color = CarInk, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(label, color = muted, fontSize = 13.sp)
+        Text(value, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
-
-private fun drawableToBitmap(drawable: Drawable, size: Int): Bitmap? = runCatching {
-    if (drawable is BitmapDrawable && drawable.bitmap != null) {
-        Bitmap.createScaledBitmap(drawable.bitmap, size, size, true)
-    } else {
-        Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { bitmap ->
-            val canvas = Canvas(bitmap)
-            drawable.setBounds(0, 0, size, size)
-            drawable.draw(canvas)
-        }
-    }
-}.getOrNull()

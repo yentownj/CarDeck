@@ -89,33 +89,33 @@ private data class CarPlayPalette(
 
 private fun carPlayPalette(dark: Boolean) = if (dark) CarPlayPalette(
     dark = true,
-    bgTop = Color(0xFF132544),
-    bgBottom = Color(0xFF07090E),
-    dock = Color(0xDC14161C),
-    card = Color(0xE01C1E24),
-    cardSolid = Color(0xFF1C1E24),
-    border = Color(0x1CFFFFFF),
-    ink = Color(0xFFF5F7FA),
-    muted = Color(0xFF98A2B3),
-    pill = Color(0x17FFFFFF),
+    bgTop = Color(0xFF102A54),
+    bgBottom = Color(0xFF060A14),
+    dock = Color(0xCC121622),
+    card = Color(0xD91A1F2B),
+    cardSolid = Color(0xFF1A1F2B),
+    border = Color(0x24FFFFFF),
+    ink = Color(0xFFF8FAFC),
+    muted = Color(0xFFA8B3C7),
+    pill = Color(0x1FFFFFFF),
     blue = Color(0xFF0A84FF),
     green = Color(0xFF30D158),
     red = Color(0xFFFF453A),
-    navStart = Color(0xFF16304B),
-    navEnd = Color(0xFF112236),
+    navStart = Color(0xFF15416E),
+    navEnd = Color(0xFF0E2947),
 ) else CarPlayPalette(
     dark = false,
-    bgTop = Color(0xFFCCD9EA),
-    bgBottom = Color(0xFFDDE5EF),
-    dock = Color(0xF0F4F6FA),
+    bgTop = Color(0xFF3B82F6),
+    bgBottom = Color(0xFF1E4E9C),
+    dock = Color(0xE8F8FAFC),
     card = Color(0xF5FFFFFF),
     cardSolid = Color(0xFFFFFFFF),
-    border = Color(0x220F172A),
+    border = Color(0x33FFFFFF),
     ink = Color(0xFF0F172A),
     muted = Color(0xFF475569),
-    pill = Color(0x160F172A),
+    pill = Color(0x140F172A),
     blue = Color(0xFF007AFF),
-    green = Color(0xFF15803D),
+    green = Color(0xFF16A34A),
     red = Color(0xFFDC2626),
     navStart = Color(0xFF0D74E7),
     navEnd = Color(0xFF064EA3),
@@ -152,34 +152,34 @@ internal fun CarPlayHomeContent(
     var gridPage by remember { mutableIntStateOf(0) }
     var projectedEntry by remember(receiver.session) { mutableStateOf<MusicApps.Entry?>(null) }
 
-    // Load curated car-ready apps only (maps, music players, WeChat, supported video apps).
+    // Load curated car-ready apps only (exclude portrait short-video apps like Douyin/Hongguo
+    // from default grid so unadapted portrait apps don't degrade the CarPlay experience).
     var musicApps by remember { mutableStateOf<List<MusicApps.Entry>>(emptyList()) }
-    var videoApps by remember { mutableStateOf<List<MusicApps.Entry>>(emptyList()) }
     var weChatRaw by remember { mutableStateOf<MusicApps.Entry?>(null) }
     LaunchedEffect(context, view == CarPlayView.GRID) {
         val loaded = withContext(Dispatchers.IO) {
             listOf(
                 ProjectionApps.weChat(context),
                 MusicApps.installed(context),
-                ShortVideoApps.installed(context),
             )
         }
         weChatRaw = loaded[0] as MusicApps.Entry?
         @Suppress("UNCHECKED_CAST")
         musicApps = loaded[1] as List<MusicApps.Entry>
-        @Suppress("UNCHECKED_CAST")
-        videoApps = loaded[2] as List<MusicApps.Entry>
     }
 
-    val mediaApps = remember(musicApps, weChatRaw, videoApps, limits, dialer) {
-        (musicApps + listOfNotNull(weChatRaw) + videoApps)
+    val mediaApps = remember(musicApps, weChatRaw, limits, dialer) {
+        (musicApps + listOfNotNull(weChatRaw))
             .filter { limits.allowsProjection(it.packageName, dialer) }
     }
     val idlePlayer = MusicApps.idlePlayer(musicApps.map { it.packageName }, selectedPlayer, CarUiSettings.defaultMusicPackage)
     val musicPkg = music.packageName.ifBlank { idlePlayer.orEmpty() }
-    val musicApp = remember(musicApps, musicPkg) { musicApps.firstOrNull { it.packageName == musicPkg } }
-    val phoneApp = remember(context, dialer, mediaApps) {
-        mediaApps.firstOrNull { it.packageName == dialer }
+    val musicApp = remember(musicApps, musicPkg) { musicApps.firstOrNull { it.packageName == musicPkg } ?: musicApps.firstOrNull() }
+    val phoneApp = remember(context, dialer, limits) {
+        val pkg = dialer?.takeIf { it.isNotBlank() && limits.allowsProjection(it, it) } ?: return@remember null
+        val pm = context.packageManager
+        val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault("电话")
+        MusicApps.Entry(pkg, label, MusicApps.iconFor(context, pkg))
     }
     val session by MapApps.launchSessions.collectAsStateWithLifecycle()
     val installedMaps = remember(context, session) {
@@ -332,12 +332,12 @@ internal fun CarPlayHomeContent(
         Modifier.fillMaxSize().background(Color.Black),
         contentAlignment = AbsoluteAlignment.TopLeft,
     ) {
-        // Subtle CarPlay radial gradient backdrop
+        // Rich CarPlay mesh-style gradient backdrop so frosted Dock & cards stand out clearly
         Box(
             bounds(background).background(
-                Brush.radialGradient(
-                    colors = listOf(p.bgTop, p.bgBottom),
-                    radius = background.width.coerceAtLeast(600) * 0.9f,
+                Brush.linearGradient(
+                    colors = if (dark) listOf(Color(0xFF102A54), Color(0xFF0A162F), Color(0xFF05080F))
+                    else listOf(Color(0xFF2F80ED), Color(0xFF5A67F2), Color(0xFF1DA1D6)),
                 ),
             ),
         )
@@ -370,40 +370,27 @@ internal fun CarPlayHomeContent(
                     themed = false,
                     visible = mapVisible,
                 )
-                if (view == CarPlayView.DASHBOARD) {
-                    // Compact pill to expand map fullscreen without blocking panning inside the card.
+                // Place subtle expand/collapse icon button middle-right so it never collides
+                // with AMap's top-left back/search bar, top-right zoom, or bottom-right recenter.
+                if (mapVisible) {
                     Box(
-                        Modifier.align(Alignment.TopStart)
-                            .padding(10.dp)
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(Color(0x99000000))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(99.dp))
-                            .clickable { openMapFullscreen() }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        Modifier.align(Alignment.CenterEnd)
+                            .padding(end = 10.dp)
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xAA0F172A))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                            .clickable {
+                                if (view == CarPlayView.MAP) view = CarPlayView.DASHBOARD
+                                else openMapFullscreen()
+                            },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            "${carString(currentMap.labelRes)} · 全屏",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                } else if (view == CarPlayView.MAP) {
-                    // Avoid overlapping AMap's own bottom ETA bar; put a clean return pill top-left.
-                    Box(
-                        Modifier.align(Alignment.TopStart)
-                            .padding(10.dp)
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(Color(0x99000000))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(99.dp))
-                            .clickable { view = CarPlayView.DASHBOARD }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            "返回仪表盘",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
+                        Icon(
+                            imageVector = if (view == CarPlayView.MAP) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
+                            contentDescription = if (view == CarPlayView.MAP) "返回分屏" else "全屏地图",
+                            tint = Color.White,
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }
@@ -486,7 +473,7 @@ internal fun CarPlayHomeContent(
                         modifier = Modifier.fillMaxSize(),
                         musicListsAllowed = !limits.musicLists,
                         players = musicApps,
-                        candidates = videoApps,
+                        candidates = emptyList(),
                         onBack = { view = CarPlayView.DASHBOARD },
                     )
                 }
@@ -536,14 +523,24 @@ internal fun CarPlayHomeContent(
                 mapIcon = currentMapIcon,
                 musicIcon = musicIcon,
                 phoneIcon = phoneIcon,
-                onTapMap = ::openMapFullscreen,
+                onTapMap = {
+                    projectedEntry = null
+                    view = if (view == CarPlayView.MAP) CarPlayView.DASHBOARD else CarPlayView.MAP
+                },
                 onTapMusic = {
-                    musicApp?.let(::openFullscreenApp) ?: run { view = CarPlayView.GRID }
+                    val target = musicApp
+                    if (target != null) {
+                        openFullscreenApp(target)
+                    } else {
+                        Toast.makeText(context, "未检测到支持的音乐应用", Toast.LENGTH_SHORT).show()
+                    }
                 },
                 onTapPhone = {
-                    phoneApp?.let(::openFullscreenApp) ?: run {
-                        Toast.makeText(context, "请在应用九宫格选择电话或常用应用", Toast.LENGTH_SHORT).show()
-                        view = CarPlayView.GRID
+                    val target = phoneApp
+                    if (target != null) {
+                        openFullscreenApp(target)
+                    } else {
+                        Toast.makeText(context, "当前受限或未找到拨号应用", Toast.LENGTH_SHORT).show()
                     }
                 },
                 onToggleGrid = ::toggleHomeGrid,
@@ -677,16 +674,21 @@ private fun CarPlayDockIcon(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
+    // Solid white backing under app bitmaps prevents transparent icons (e.g. AMap triangle)
+    // from floating bare on the Dock, matching uniform CarPlay squircles.
     Box(
         Modifier.size(48.dp)
-            .then(if (selected) Modifier.border(2.dp, accent, shape) else Modifier)
+            .then(if (selected) Modifier.border(2.2.dp, accent, shape) else Modifier)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(bgTop, bgBottom)))
+            .background(
+                if (bitmap != null && !bitmap.isRecycled) Brush.linearGradient(listOf(Color.White, Color(0xFFF1F5F9)))
+                else Brush.linearGradient(listOf(bgTop, bgBottom)),
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (bitmap != null && !bitmap.isRecycled) {
-            Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize().padding(3.dp).clip(RoundedCornerShape(11.dp)), contentScale = ContentScale.Fit)
         } else {
             Icon(fallback, null, tint = Color.White, modifier = Modifier.size(26.dp))
         }
@@ -978,7 +980,7 @@ private fun CarPlayAppGrid(
                 add(
                     CarPlayGridItem(
                         key = "map_${provider.id}",
-                        label = if (provider == currentMap) "$label · 当前" else label,
+                        label = label,
                         bitmap = remember(provider.packageName) { MusicApps.iconFor(context, provider.packageName) },
                         icon = Icons.Rounded.Navigation,
                         colorTop = Color(0xFF22C55E),
@@ -1031,12 +1033,17 @@ private fun CarPlayAppGrid(
                             ) {
                                 Box(
                                     Modifier.size(68.dp)
-                                        .clip(RoundedCornerShape(17.dp))
-                                        .background(Brush.linearGradient(listOf(item.colorTop, item.colorBottom))),
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(
+                                            if (item.bitmap != null && !item.bitmap.isRecycled)
+                                                Brush.linearGradient(listOf(Color.White, Color(0xFFF1F5F9)))
+                                            else Brush.linearGradient(listOf(item.colorTop, item.colorBottom)),
+                                        )
+                                        .border(0.75.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(18.dp)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (item.bitmap != null && !item.bitmap.isRecycled) {
-                                        Image(item.bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                        Image(item.bitmap.asImageBitmap(), null, Modifier.fillMaxSize().padding(4.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Fit)
                                     } else {
                                         Icon(item.icon, null, tint = Color.White, modifier = Modifier.size(34.dp))
                                     }
@@ -1044,9 +1051,9 @@ private fun CarPlayAppGrid(
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     item.label,
-                                    color = p.ink,
+                                    color = Color.White,
                                     fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center,

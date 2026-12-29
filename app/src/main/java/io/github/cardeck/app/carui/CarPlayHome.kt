@@ -67,9 +67,9 @@ import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
 
-private enum class CarPlayView { DASHBOARD, GRID, MAP, SETTINGS, ABOUT, APP }
+private enum class CarPlayView { DASHBOARD, GRID, MAP, PHONE, SETTINGS, ABOUT, APP }
 
-private data class CarPlayPalette(
+internal data class CarPlayPalette(
     val dark: Boolean,
     val bgTop: Color,
     val bgBottom: Color,
@@ -194,10 +194,12 @@ internal fun CarPlayHomeContent(
         dialer?.let { MusicApps.iconFor(context, it) }
     }
 
-    // Projection owner for fullscreen app (e.g. Feiniu Music / WeChat / Phone)
+    // Keep the most recent projected app alive (hidden behind alpha=0 / INVISIBLE) so switching
+    // Dashboard <-> Feiniu Music <-> Map is instant instead of recreating virtual displays every tap.
     val mediaHome = LocalMediaHome.current
-    val activeProjection = remember(context, mediaHome, receiver.session, dialer, projectedEntry?.packageName) {
-        val target = projectedEntry ?: return@remember null
+    var keptEntry by remember(receiver.session) { mutableStateOf<MusicApps.Entry?>(null) }
+    val activeProjection = remember(context, mediaHome, receiver.session, dialer, keptEntry?.packageName) {
+        val target = keptEntry ?: return@remember null
         if (mediaHome == null) null else MediaCardProjection(context, target.packageName, dialer, mediaHome, receiver.session)
     }
     DisposableEffect(activeProjection) {
@@ -286,6 +288,11 @@ internal fun CarPlayHomeContent(
             CarUiDestination.MUSIC, CarUiDestination.NOW_PLAYING -> CarPlayView.DASHBOARD
             CarUiDestination.PHONE -> CarPlayView.GRID
         }
+    }
+
+    // Sync keptEntry whenever projectedEntry is set (keep warm when user leaves APP back to Dashboard/Map).
+    LaunchedEffect(projectedEntry?.packageName) {
+        projectedEntry?.let { keptEntry = it }
     }
 
     // Keep AMap in clean MAP_PREVIEW mode on the split Dashboard card and full interactive UCAR
@@ -494,24 +501,34 @@ internal fun CarPlayHomeContent(
                 }
             }
 
-            // ---- Fullscreen Projected App ----
-            if (view == CarPlayView.APP && activeProjection != null) {
+            // ---- Native Instant CarPlay Phone Page (0ms open, no virtual display lag) ----
+            if (view == CarPlayView.PHONE) {
+                CarPlayPhonePage(
+                    p = p,
+                    modifier = Modifier.absoluteOffset(x = contentStartX, y = 0.dp)
+                        .size(width = contentW, height = contentH)
+                        .zIndex(4f),
+                    onOpenSystemDialer = phoneApp?.let { entry -> { openFullscreenApp(entry) } },
+                )
+            }
+
+            // ---- Fullscreen Projected App (kept mounted while hidden for instant re-entry) ----
+            if (activeProjection != null) {
+                val appVisible = view == CarPlayView.APP
                 Box(
                     Modifier.absoluteOffset(x = contentStartX, y = 0.dp)
                         .size(width = contentW, height = contentH)
-                        .zIndex(4f)
+                        .graphicsLayer { alpha = if (appVisible) 1f else 0f }
+                        .zIndex(if (appVisible) 4f else -2f)
                         .clip(RoundedCornerShape(24.dp))
                         .border(0.75.dp, p.border, RoundedCornerShape(24.dp)),
                 ) {
                     ProjectedMediaPanel(
                         projection = activeProjection,
                         modifier = Modifier.fillMaxSize(),
-                        interactive = true,
-                        showClose = true,
-                        onClose = {
-                            projectedEntry = null
-                            view = CarPlayView.DASHBOARD
-                        },
+                        interactive = appVisible,
+                        showClose = appVisible && keptEntry?.packageName == dialer,
+                        onClose = ::returnToDashboard,
                     )
                 }
             }
@@ -540,12 +557,8 @@ internal fun CarPlayHomeContent(
                     }
                 },
                 onTapPhone = {
-                    val target = phoneApp
-                    if (target != null) {
-                        openFullscreenApp(target)
-                    } else {
-                        Toast.makeText(context, "当前受限或未找到拨号应用", Toast.LENGTH_SHORT).show()
-                    }
+                    projectedEntry = null
+                    view = if (view == CarPlayView.PHONE) CarPlayView.DASHBOARD else CarPlayView.PHONE
                 },
                 onToggleGrid = ::toggleHomeGrid,
                 modifier = Modifier.absoluteOffset(x = dockStartX, y = 0.dp)
@@ -643,7 +656,7 @@ private fun CarPlayDock(
                 fallback = Icons.Rounded.Call,
                 bgTop = Color(0xFF34D399),
                 bgBottom = Color(0xFF16A34A),
-                selected = false,
+                selected = currentView == CarPlayView.PHONE,
                 accent = p.blue,
                 onClick = onTapPhone,
             )

@@ -316,7 +316,7 @@ internal fun <T> CardeckSegmentedControl(
                     .clip(RoundedCornerShape(9.dp))
                     .background(if (active) c.chipActive else Color.Transparent)
                     .clickable { onSelect(value) }
-                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                    .padding(horizontal = 4.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -325,6 +325,7 @@ internal fun <T> CardeckSegmentedControl(
                     fontSize = 12.sp,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

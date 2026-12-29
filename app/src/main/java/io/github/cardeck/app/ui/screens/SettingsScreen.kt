@@ -271,7 +271,7 @@ fun SettingsScreen(
                                     subtitle = "跟随系统或手动固定",
                                     showChevron = false,
                                     trailingContent = {
-                                        Box(Modifier.width(128.dp)) {
+                                        Box(Modifier.width(146.dp)) {
                                             CardeckSegmentedControl(
                                                 options = listOf(
                                                     AppThemeMode.System to "自动",

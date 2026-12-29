@@ -87,14 +87,21 @@ internal fun ResolutionSection() {
     var height by rememberSaveable { mutableStateOf(SettingsStore.videoHeight) }
     var fps by rememberSaveable { mutableStateOf(SettingsStore.videoFps) }
     var videoCodec by rememberSaveable { mutableStateOf(SettingsStore.videoCodec) }
+    var commonOpen by rememberSaveable { mutableStateOf(false) }
     var customOpen by rememberSaveable { mutableStateOf(false) }
 
-    val presets = listOf(
-        Triple(SettingsStore.DEFAULT_VIDEO_WIDTH, SettingsStore.DEFAULT_VIDEO_HEIGHT, "自动识别"),
-        Triple(1280, 720, "1280×720"),
-        Triple(1920, 720, "1920×720"),
+    val commonPresets = listOf(
+        Triple(800, 480, "老款 7 寸车机"),
+        Triple(1024, 600, "常见 7–9 寸屏"),
+        Triple(1280, 720, "主流 9 寸 16:9"),
+        Triple(1600, 720, "20:9 宽屏"),
+        Triple(1920, 720, "8:3 带鱼屏"),
+        Triple(1920, 1080, "高清 10–15 寸 16:9"),
+        Triple(2560, 1080, "21:9 超宽屏"),
     )
-    val matchedPreset = presets.indexOfFirst { it.first == width && it.second == height }
+    val isDefaultAuto = width == SettingsStore.DEFAULT_VIDEO_WIDTH && height == SettingsStore.DEFAULT_VIDEO_HEIGHT
+    val isCommon = !isDefaultAuto && commonPresets.any { it.first == width && it.second == height }
+    val isCustom = !isDefaultAuto && !isCommon
 
     Column {
         io.github.cardeck.app.ui.components.CardeckSectionTitle("画面")
@@ -113,53 +120,50 @@ internal fun ResolutionSection() {
                         Text("优先跟随车机回报", color = c.muted, style = MaterialTheme.typography.labelSmall)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        presets.take(2).forEachIndexed { idx, (w, h, lbl) ->
-                            val selected = matchedPreset == idx
-                            androidx.compose.foundation.layout.Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .background(
-                                        if (selected) c.blueSoft else c.chip,
-                                        androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                                    )
-                                    .clickable {
-                                        width = w; height = h
-                                        SettingsStore.videoWidth = w
-                                        SettingsStore.videoHeight = h
-                                    }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(lbl, color = if (selected) c.blue else c.muted, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val (w3, h3, lbl3) = presets[2]
-                        val selected3 = matchedPreset == 2
                         androidx.compose.foundation.layout.Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .background(
-                                    if (selected3) c.blueSoft else c.chip,
+                                    if (isDefaultAuto) c.blueSoft else c.chip,
                                     androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                                ).clickable {
-                                    width = w3; height = h3
-                                    SettingsStore.videoWidth = w3
-                                    SettingsStore.videoHeight = h3
-                                }.padding(vertical = 10.dp),
+                                )
+                                .clickable {
+                                    width = SettingsStore.DEFAULT_VIDEO_WIDTH
+                                    height = SettingsStore.DEFAULT_VIDEO_HEIGHT
+                                    SettingsStore.videoWidth = width
+                                    SettingsStore.videoHeight = height
+                                }
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(lbl3, color = if (selected3) c.blue else c.muted, style = MaterialTheme.typography.labelMedium)
+                            Text("自动识别", color = if (isDefaultAuto) c.blue else c.muted, style = MaterialTheme.typography.labelMedium)
                         }
-                        val isCustom = matchedPreset < 0
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(
+                                    if (isCommon) c.blueSoft else c.chip,
+                                    androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                                )
+                                .clickable { commonOpen = true }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (isCommon) "${width}×${height}" else "常用…",
+                                color = if (isCommon) c.blue else c.muted,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
                         androidx.compose.foundation.layout.Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .background(
                                     if (isCustom) c.blueSoft else c.chip,
                                     androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                                ).clickable { customOpen = true }.padding(vertical = 10.dp),
+                                )
+                                .clickable { customOpen = true }
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -191,6 +195,44 @@ internal fun ResolutionSection() {
                 }
             }
         }
+    }
+
+    if (commonOpen) {
+        AlertDialog(
+            onDismissRequest = { commonOpen = false },
+            containerColor = c.card,
+            title = { Text("常用分辨率", color = c.text) },
+            text = {
+                Column {
+                    commonPresets.forEachIndexed { idx, (pw, ph, desc) ->
+                        if (idx > 0) HorizontalDivider(color = c.divider)
+                        val selected = width == pw && height == ph && !isDefaultAuto
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    width = pw; height = ph
+                                    SettingsStore.videoWidth = pw
+                                    SettingsStore.videoHeight = ph
+                                    commonOpen = false
+                                }
+                                .padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column {
+                                Text("${pw}×${ph}", color = c.text, style = MaterialTheme.typography.bodyMedium)
+                                Text(desc, color = c.muted, style = MaterialTheme.typography.labelSmall)
+                            }
+                            if (selected) Text("✓", color = c.blue, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { commonOpen = false }) { Text("取消", color = c.muted) }
+            },
+        )
     }
 
     if (customOpen) {

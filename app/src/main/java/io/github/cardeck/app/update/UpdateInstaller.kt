@@ -160,7 +160,7 @@ internal object UpdateInstaller {
         check(ready.apk.isFile && ready.apk.length() == ready.info.apkSize)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", ready.apk)
         return Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     internal suspend fun fetch(dir: File, info: ReleaseInfo, open: () -> HttpURLConnection,

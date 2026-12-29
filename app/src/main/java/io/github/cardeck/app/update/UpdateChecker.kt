@@ -202,11 +202,29 @@ object UpdateCenter {
         )
         var lastError: Exception? = null
         var sawMissing = false
+        var fallbackWithoutApk: ReleaseInfo? = null
         for (src in sources) {
             try {
                 val info = fetchFromSource(context, src)
-                if (info != null) return@withContext info
-                sawMissing = true
+                if (info == null) {
+                    sawMissing = true
+                } else if (info.apkUrl != null && info.apkSize > 0L) {
+                    // Never downgrade to an older source just because the newer release lacked an APK.
+                    val pendingNoApk = fallbackWithoutApk
+                    if (pendingNoApk == null || !isNewer(pendingNoApk.version, info.version)) {
+                        return@withContext info
+                    }
+                } else {
+                    val reason = if (info.apkUrl == null) "has no APK asset" else "has unknown APK size"
+                    CarDeckRepo.log("UPDATE: ${src.name} release ${info.tag} $reason, checking fallback source")
+                    val current = fallbackWithoutApk
+                    if (current == null ||
+                        isNewer(info.version, current.version) ||
+                        (info.version == current.version && info.apkUrl != null && current.apkUrl == null)
+                    ) {
+                        fallbackWithoutApk = info
+                    }
+                }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
@@ -214,6 +232,7 @@ object UpdateCenter {
                 lastError = e
             }
         }
+        if (fallbackWithoutApk != null) return@withContext fallbackWithoutApk
         if (sawMissing && lastError == null) return@withContext null
         throw lastError ?: IllegalStateException("检查更新失败")
     }

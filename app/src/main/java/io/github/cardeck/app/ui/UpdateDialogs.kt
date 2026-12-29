@@ -139,7 +139,7 @@ private fun InstallDialog(state: InstallState) {
     AlertDialog(
         onDismissRequest = { UpdateInstaller.close(context) },
         containerColor = SurfaceInset,
-        title = { Text("HyperCar ${state.info.version}", color = TextPrimary) },
+        title = { Text("CarDeck ${state.info.version}", color = TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val message = when {

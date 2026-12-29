@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -655,7 +656,7 @@ internal fun DiagnosticsTab() {
 }
 
 /**
- * 顶部窄条：连接态色点 + HyperCar 字标 + 车名缩写。
+ * 顶部窄条：连接态色点 + CarDeck 字标 + 车名缩写。
  */
 @Composable
 private fun StatusStrip(link: LinkState, modifier: Modifier = Modifier) {
@@ -711,10 +712,10 @@ private fun StatusStrip(link: LinkState, modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.width(10.dp))
         Text(
-            text = "HyperCar",
+            text = "CarDeck",
             style = MaterialTheme.typography.titleSmall.copy(
-                letterSpacing = 2.sp,
-                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.sp,
+                fontWeight = FontWeight.SemiBold,
             ),
             color = TextPrimary,
             maxLines = 1,

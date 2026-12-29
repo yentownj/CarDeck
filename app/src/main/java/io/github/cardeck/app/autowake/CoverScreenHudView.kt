@@ -76,7 +76,7 @@ internal class CoverScreenHudView(
 
         val rootPadH = dp(18)
         val rootPadTop = dp(16)
-        val rootPadBottom = dp(86) // Clears Z Flip7 bottom dual camera rings in both orientations
+        val rootPadBottom = dp(92) // Clears Z Flip7 bottom cutout (209px @ 380dpi = 88dp)
 
         hudContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL

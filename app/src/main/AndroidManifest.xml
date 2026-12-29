@@ -169,10 +169,13 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|locale|layoutDirection"
             android:theme="@style/Theme.CarDeck" />
 
-        <!-- Z Flip7 合盖外屏纯黑导航 HUD：使用独立 taskAffinity + showWhenLocked 才能压过 One UI 外屏锁屏 -->
+        <!-- Z Flip7 合盖外屏纯黑导航 HUD：独立 taskAffinity + showWhenLocked 压过 One UI 外屏锁屏；
+             Android 17 下 Shizuku shell(uid=2000) 拉起非导出 Activity 会报 SecurityException，
+             故 exported=true 并限定 DUMP 权限（同 UID 本身不受限，其他第三方 App 不可拉起）。 -->
         <activity
             android:name=".autowake.CoverScreenHudActivity"
-            android:exported="false"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
             android:launchMode="singleTask"
             android:excludeFromRecents="true"
             android:taskAffinity=".coverhud"
